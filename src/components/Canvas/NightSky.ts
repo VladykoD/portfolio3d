@@ -1,5 +1,6 @@
 import { Group, Mesh, MeshLambertMaterial, SphereGeometry } from 'three';
 import { PINK } from '@/assets/helpers/variables';
+import { TextureLoad } from '@/components/Canvas/TextureLoad';
 
 export class NightSky {
   private group: Group | null = null;
@@ -9,11 +10,14 @@ export class NightSky {
 
     const geometrySun = new SphereGeometry(1, 32, 32);
 
+    const moonTexture = TextureLoad.loadTexture('/img/moon_texture.jpg', 1, 1);
+
     // Создаем материал
     const materialSun = new MeshLambertMaterial({
+      map: moonTexture,
       color: PINK,
       emissive: PINK,
-      emissiveIntensity: 0.3,
+      emissiveIntensity: 0.2,
     });
 
     const sun = new Mesh(geometrySun, materialSun);

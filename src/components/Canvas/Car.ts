@@ -8,7 +8,7 @@ import {
   HandleRotationType,
   policePosition,
   policeRotation,
-} from './constants';
+} from '../../assets/helpers/positions';
 
 export class Car {
   private models: { [key: string]: Group | null } = {
@@ -23,17 +23,17 @@ export class Car {
 
   constructor() {
     // Load car model
-    this.loadModel('car', '/models/car.glb', {
+    this.loadModel('car', '/models/not_fancy_car.glb', {
       position: { x: carPosition[0][0], y: carPosition[0][1], z: carPosition[0][2] },
       rotation: { x: 0, y: carRotation[0][0], z: 0 },
-      scale: { x: 0.2, y: 0.2, z: 0.2 },
+      scale: { x: 0.7, y: 0.7, z: 0.7 }, // muscle
     });
 
     // Load police car model
-    this.loadModel('police', '/models/police.glb', {
+    this.loadModel('police', '/models/cybertruck2.glb', {
       position: { x: policePosition[0][0], y: policePosition[0][1], z: policePosition[0][2] },
       rotation: { x: 0, y: policeRotation[0][0], z: 0 },
-      scale: { x: 0.00009, y: 0.00009, z: 0.00009 },
+      scale: { x: 0.2, y: 0.2, z: 0.2 },
     });
   }
 
@@ -61,6 +61,7 @@ export class Car {
           config.rotation.y,
           config.rotation.z,
         );
+
         this.isLoaded[modelType] = true;
       },
       () => {},

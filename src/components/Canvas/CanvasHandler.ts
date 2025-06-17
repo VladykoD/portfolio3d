@@ -1,12 +1,4 @@
-import {
-  AmbientLight,
-  DirectionalLight,
-  Fog,
-  PerspectiveCamera,
-  Scene,
-  Texture,
-  WebGLRenderer,
-} from 'three';
+import { DirectionalLight, Fog, PerspectiveCamera, Scene, Texture, WebGLRenderer } from 'three';
 import { FrameHandler } from '@/assets/helpers/FrameHandler';
 // @ts-ignore
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
@@ -18,7 +10,7 @@ import { TerrainPlane } from '@/components/Canvas/Mountains';
 // @ts-ignore
 import GUI from 'three/examples/jsm/libs/lil-gui.module.min';
 import gsap from 'gsap';
-import { cameraPosition, cameraRotation } from '@/components/Canvas/constants';
+import { cameraPosition, cameraRotation } from '@/assets/helpers/positions';
 
 export class CanvasHandler {
   private readonly renderer: WebGLRenderer;
@@ -44,9 +36,6 @@ export class CanvasHandler {
   public constructor(private readonly canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({
       canvas,
-      antialias: false,
-      powerPreference: 'high-performance',
-      precision: 'mediump',
       alpha: true,
     });
     this.scene = new Scene();
@@ -60,12 +49,14 @@ export class CanvasHandler {
     this.camera.position.set(0, 0.5, 84);
 
     //  освещение
-    const ambientLight = new AmbientLight(0xffffff, 0.5);
-    this.scene.add(ambientLight);
 
-    const mainLight = new DirectionalLight(0xde527f, 15);
+    const mainLight = new DirectionalLight(0xde527f, 5);
     mainLight.position.set(-0.4, 3.3, 2);
     this.scene.add(mainLight);
+
+    const mainLight2 = new DirectionalLight(0xffffff, 5);
+    mainLight2.position.set(0.4, 3.3, 2);
+    this.scene.add(mainLight2);
 
     this.createShapes();
 
@@ -165,9 +156,11 @@ export class CanvasHandler {
   }
 
   private handleFrame() {
-    //const delta = Math.min(rawDelta, 2);
-
     if (document.hidden) return;
+
+    // текстуры едут по туннелю
+    const time = performance.now(); // Получаем текущее время
+    this.tunnel?.update(time);
 
     // Рендерим сцену
     this.renderer.render(this.scene, this.camera);

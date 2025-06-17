@@ -9,5 +9,5 @@ export function setupGUI(object: Mesh, name: string) {
   const positionFolder = newFolder.addFolder(name);
   positionFolder.add(object.position, 'x', -50, 50);
   positionFolder.add(object.position, 'y', -50, 50);
-  positionFolder.add(object.position, 'z', -150, 150);
+  positionFolder.add(object.position, 'z', -250, 250);
 }

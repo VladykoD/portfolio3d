@@ -1,5 +1,6 @@
 import {
   BackSide,
+  BufferAttribute,
   CatmullRomCurve3,
   FrontSide,
   Group,
@@ -24,7 +25,12 @@ const pointsTunnel = [
 
 export class Tunnel {
   private mesh: InstancedMesh | null = null;
+  private textMesh: InstancedMesh | null = null;
   private group: Group | null = null;
+
+  private textOffset = 0;
+  private lastTime = 0;
+  private speed = 0.0000002;
 
   constructor() {
     this.group = new Group();
@@ -46,11 +52,25 @@ export class Tunnel {
     this.mesh = new InstancedMesh(tubeGeometry, tubeMaterial, 1);
     this.mesh.position.set(4, -1, 15);
 
+    const textTexture = TextureLoad.loadTexture('/img/text.png', 3.5, 1);
+
+    const textMaterial = new MeshLambertMaterial({
+      side: BackSide,
+      map: textTexture,
+      transparent: true,
+      opacity: 1,
+      emissive: PINK,
+      emissiveIntensity: 1,
+    });
+
+    this.textMesh = new InstancedMesh(tubeGeometry, textMaterial, 1);
+    this.textMesh.position.set(4, -1, 15);
+
     // Оптимизация для статических объектов
     this.mesh.matrixAutoUpdate = false;
     this.mesh.updateMatrix();
 
-    this.group.add(this.mesh);
+    this.group.add(this.mesh, this.textMesh);
 
     this.addArch();
   }
@@ -81,6 +101,39 @@ export class Tunnel {
 
   public getGroup(): Group {
     return this.group!;
+  }
+
+  public update(time: number) {
+    // Рассчитываем время, прошедшее с последнего кадра
+    const deltaTime = (time - this.lastTime) / 1000; // Преобразуем в секунды
+    this.lastTime = time;
+
+    // Обновляем смещение текстуры
+    this.textOffset += this.speed * deltaTime;
+
+    // Если текстура переместилась за пределы экрана, возвращаем ее в начало
+    if (this.textOffset > 1) {
+      this.textOffset -= 1;
+    }
+
+    // Обновляем UV-координаты текстуры
+    if (this.textMesh) {
+      const geometry = this.textMesh.geometry;
+      geometry.setAttribute(
+        'uv',
+        new BufferAttribute(
+          new Float32Array(
+            geometry.attributes.uv.array.map((value, index) => {
+              if (index % 2 === 0) {
+                return value + this.textOffset;
+              }
+              return value;
+            }),
+          ),
+          2,
+        ),
+      );
+    }
   }
 
   public dispose() {
