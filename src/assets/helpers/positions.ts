@@ -54,7 +54,7 @@ export const policePosition: HandlePositionType[] = [
   [0.58, -1.56, 74.6, 0.55, 0, 'linear'], // 0
   [-0.55, -1.56, 60, 0.5, 0.2, 'expoScale(0.5,7,power1.out)'], // 1
   [2.14, -1.56, 43.9, 0.5, 0, 'expoScale(0.5,7,power1.out)'], // 2
-  [2.4, -1.56, 35.9, 0.5, 0, 'linear)'], // 3
+  [2.4, -1.56, 35.9, 0.5, 0, 'linear'], // 3
   [1.36, -1.56, 28, 0.6, 0, 'linear'], // 4
   [4.76, -1.56, 13.6, 0.5, 0.2, 'linear'], // 5
 ];
@@ -71,10 +71,10 @@ export const policeRotation: HandleRotationType[] = [
 /***** mooooon *****/
 
 export const moonPosition: HandlePositionType[] = [
-  [0.58, -1.56, 74.6, 0.55, 0, 'linear'], // 0
-  [-0.55, -1.56, 60, 0.5, 0.2, 'expoScale(0.5,7,power1.out)'], // 1
-  [2.14, -1.56, 43.9, 0.5, 0, 'expoScale(0.5,7,power1.out)'], // 2
-  [2.4, -1.56, 35.9, 0.5, 0, 'linear)'], // 3
-  [1.36, -1.56, 28, 0.6, 0, 'linear'], // 4
-  [4.76, -1.56, 13.6, 0.5, 0.2, 'linear'], // 5
+  [0, 0, -48, 0.5, 0, 'linear'], // 0
+  [0, 0, -62, 0.5, 0.2, 'linear'], // 1
+  [6, -2, -78, 0.5, 0, 'linear'], // 2
+  [0, -1, -86, 0.5, 0, 'linear'], // 3
+  [7, -2, -94, 0.5, 0, 'linear'], // 4
+  [1, -2, -110, 0.5, 0, 'linear'], // 5
 ];

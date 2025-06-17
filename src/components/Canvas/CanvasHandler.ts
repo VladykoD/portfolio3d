@@ -51,11 +51,11 @@ export class CanvasHandler {
     //  освещение
 
     const mainLight = new DirectionalLight(0xde527f, 5);
-    mainLight.position.set(-0.4, 3.3, 2);
+    mainLight.position.set(-0.4, 6.3, 4);
     this.scene.add(mainLight);
 
     const mainLight2 = new DirectionalLight(0xffffff, 5);
-    mainLight2.position.set(0.4, 3.3, 2);
+    mainLight2.position.set(0.4, 1.3, 4);
     this.scene.add(mainLight2);
 
     this.createShapes();
@@ -152,6 +152,10 @@ export class CanvasHandler {
 
     if (this.car) {
       this.car.moveTo(slideIndex, multiplier);
+    }
+
+    if (this.nightSky) {
+      this.nightSky.moveTo(slideIndex, multiplier);
     }
   }
 

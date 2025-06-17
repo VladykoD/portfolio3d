@@ -70,7 +70,7 @@ export class Tunnel {
     this.mesh.matrixAutoUpdate = false;
     this.mesh.updateMatrix();
 
-    this.group.add(this.mesh, this.textMesh);
+    this.group.add(this.mesh);
 
     this.addArch();
   }
