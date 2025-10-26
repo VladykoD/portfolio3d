@@ -2,7 +2,6 @@ import { Group, Mesh, MeshLambertMaterial, SphereGeometry } from 'three';
 import { TextureLoad } from '@/components/Canvas/TextureLoad';
 import { HandlePositionType, moonPosition } from '@/assets/helpers/positions';
 import gsap from 'gsap';
-import { BLUE } from '@/assets/helpers/variables';
 
 export class NightSky {
   private group: Group | null = null;
@@ -12,14 +11,12 @@ export class NightSky {
 
     const geometrySun = new SphereGeometry(1, 32, 32);
 
-    const moonTexture = TextureLoad.loadTexture('/img/eye.jpg', 2, 1);
+    const moonTexture = TextureLoad.loadTexture('/img/eye2.jpg', 2, 1);
 
     // Создаем материал
     const materialSun = new MeshLambertMaterial({
       map: moonTexture,
-      color: BLUE,
-      //emissive: BLUE,
-      emissiveIntensity: 0.2,
+      //color: YELLOW,
     });
 
     const sun = new Mesh(geometrySun, materialSun);

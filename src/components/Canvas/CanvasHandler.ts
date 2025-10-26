@@ -10,7 +10,12 @@ import { TerrainPlane } from '@/components/Canvas/Mountains';
 // @ts-ignore
 import GUI from 'three/examples/jsm/libs/lil-gui.module.min';
 import gsap from 'gsap';
-import { cameraPosition, cameraRotation } from '@/assets/helpers/positions';
+import {
+  cameraPosition,
+  cameraRotation,
+  cloneCarPositions,
+  cloneCarRotations,
+} from '@/assets/helpers/positions';
 
 export class CanvasHandler {
   private readonly renderer: WebGLRenderer;
@@ -50,11 +55,11 @@ export class CanvasHandler {
 
     //  освещение
 
-    const mainLight = new DirectionalLight(0xde527f, 5);
+    const mainLight = new DirectionalLight(0xffffff, 8);
     mainLight.position.set(-0.4, 6.3, 4);
     this.scene.add(mainLight);
 
-    const mainLight2 = new DirectionalLight(0xffffff, 5);
+    const mainLight2 = new DirectionalLight(0xffffff, 8);
     mainLight2.position.set(0.4, 1.3, 4);
     this.scene.add(mainLight2);
 
@@ -114,6 +119,8 @@ export class CanvasHandler {
 
       if (policeMesh) {
         this.scene.add(policeMesh);
+
+        this.car?.addPoliceClones(3, cloneCarPositions, cloneCarRotations, this.scene);
       }
 
       if (carMesh && policeMesh) {

@@ -1,4 +1,4 @@
-import { Group, Mesh } from 'three';
+import { Group, Mesh, Scene } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import gsap from 'gsap';
 import {
@@ -20,6 +20,7 @@ export class Car {
     car: false,
     police: false,
   };
+  private policeClones: Group[] = [];
 
   constructor() {
     // Load car model
@@ -37,6 +38,22 @@ export class Car {
     });
   }
 
+  public addPoliceClones(
+    count: number,
+    positions: { x: number; y: number; z: number }[],
+    rotations: number[],
+    scene: Scene,
+  ) {
+    if (!this.models.police || !this.isLoaded.police) return;
+
+    for (let i = 0; i < count; i++) {
+      const clone = this.models.police.clone(true);
+      clone.position.set(positions[i].x, positions[i].y, positions[i].z);
+      clone.rotation.set(0, rotations[i], 0);
+      scene.add(clone);
+      this.policeClones.push(clone);
+    }
+  }
   private loadModel(
     modelType: string,
     path: string,

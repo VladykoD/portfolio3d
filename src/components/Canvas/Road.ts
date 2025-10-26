@@ -9,7 +9,7 @@ import {
   Texture,
 } from 'three';
 import { TextureLoad } from '@/components/Canvas/TextureLoad';
-import { BLUE, PINK } from '@/assets/helpers/variables';
+import { BLUE, PURPLE, YELLOW } from '@/assets/helpers/variables';
 
 export class RoadPlane {
   private mesh: Mesh | null = null;
@@ -30,6 +30,8 @@ export class RoadPlane {
       map: this.texture,
       side: FrontSide,
       color: BLUE,
+      emissive: PURPLE,
+      emissiveIntensity: 0.3,
     });
 
     this.mesh = new Mesh(planeGeometry, planeMaterial);
@@ -47,9 +49,9 @@ export class RoadPlane {
     const geometry = new BoxGeometry(0.02, 25, 0.02);
 
     const material = new MeshLambertMaterial({
-      color: PINK,
+      color: YELLOW,
       side: FrontSide,
-      emissive: PINK,
+      emissive: YELLOW,
       emissiveIntensity: 0.5,
     });
 

@@ -38,7 +38,7 @@ export const carPosition: HandlePositionType[] = [
   [2.94, -1.56, 38.8, 0.5, 0, 'elastic.in(1.2,0.3)'], // 2
   [0.84, -1.56, 31.9, 0.5, 0, 'easeOut'], // 3
   [2.94, -1.56, 22.8, 0.7, 0, 'easeIn'], // 4
-  [2.94, -1.56, 9.7, 0.6, 0, 'easeIn'], // 5
+  [3.6, -1.56, 9.7, 0.6, 0, 'easeIn'], // 5
 ];
 
 export const carRotation: HandleRotationType[] = [
@@ -67,6 +67,13 @@ export const policeRotation: HandleRotationType[] = [
   [0.85, 0.6, 0, 'linear'], // 4
   [2.14, 0.6, 0, 'easeIn'], // 5
 ];
+
+export const cloneCarPositions = [
+  { x: 0.6, y: -1.56, z: 9.6 },
+  { x: 1.4, y: -1.56, z: 6.6 },
+  { x: 4, y: -1.56, z: 5.6 },
+];
+export const cloneCarRotations = [1.68, -2.58, -3.14];
 
 /***** mooooon *****/
 

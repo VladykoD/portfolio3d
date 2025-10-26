@@ -10,7 +10,7 @@ import {
 } from 'three';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
 import { TextureLoad } from '@/components/Canvas/TextureLoad';
-import { BLUE } from '@/assets/helpers/variables';
+import { BLUE, PURPLE } from '@/assets/helpers/variables';
 
 export class TerrainPlane {
   private group: Group | null = null;
@@ -44,6 +44,8 @@ export class TerrainPlane {
       map: mountainTexture,
       side: FrontSide,
       color: BLUE,
+      emissive: PURPLE,
+      emissiveIntensity: 0.3,
     });
 
     const mountain = new Mesh(geometry, material);
