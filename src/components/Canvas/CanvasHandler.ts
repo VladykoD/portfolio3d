@@ -37,6 +37,7 @@ export class CanvasHandler {
   private tunnel: Tunnel | null = null;
   private nightSky: NightSky | null = null;
   private terrainPlane: TerrainPlane | null = null;
+  private lights: DirectionalLight[] = [];
 
   public constructor(private readonly canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({
@@ -54,14 +55,13 @@ export class CanvasHandler {
     this.camera.position.set(0, 0.5, 84);
 
     //  освещение
-
     const mainLight = new DirectionalLight(0xffffff, 8);
     mainLight.position.set(-0.4, 6.3, 4);
-    this.scene.add(mainLight);
-
     const mainLight2 = new DirectionalLight(0xffffff, 8);
     mainLight2.position.set(0.4, 1.3, 4);
-    this.scene.add(mainLight2);
+
+    this.scene.add(mainLight, mainLight2);
+    this.lights.push(mainLight, mainLight2);
 
     this.createShapes();
 
@@ -81,6 +81,11 @@ export class CanvasHandler {
     if (this.scene.background instanceof Texture) {
       this.scene.background.dispose();
     }
+
+    this.lights.forEach((light) => {
+      this.scene.remove(light);
+      light.dispose();
+    });
 
     this.car?.dispose();
     this.roadPlane?.dispose();
