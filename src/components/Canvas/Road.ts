@@ -9,7 +9,7 @@ import {
   Texture,
 } from 'three';
 import { TextureLoad } from '@/components/Canvas/TextureLoad';
-import { BLUE, PURPLE, YELLOW } from '@/assets/helpers/variables';
+import { BLUE, YELLOW } from '@/assets/helpers/variables';
 
 export class RoadPlane {
   private mesh: Mesh | null = null;
@@ -25,13 +25,13 @@ export class RoadPlane {
     this.texture = TextureLoad.loadTexture('/img/grid-large.png', 42, 45);
 
     // Используем BufferGeometry
-    const planeGeometry = new PlaneGeometry(60, 80, 1, 1);
+    const planeGeometry = new PlaneGeometry(100, 120, 1, 1);
     const planeMaterial = new MeshLambertMaterial({
       map: this.texture,
       side: FrontSide,
       color: BLUE,
-      emissive: PURPLE,
-      emissiveIntensity: 0.3,
+      //  emissive: PURPLE,
+      // emissiveIntensity: 0.3,
     });
 
     this.mesh = new Mesh(planeGeometry, planeMaterial);

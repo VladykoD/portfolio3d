@@ -18,6 +18,16 @@
   inset: 0;
   z-index: 2;
   
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    
+    background: radial-gradient(circle, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.4) 80%, rgba(0, 0, 0, 0.8) 100%);
+    pointer-events: none;
+  }
+  
   &::before {
     content: '';
     position: absolute;
@@ -33,25 +43,31 @@
   width: 100%;
   height: 100%;
   opacity: .2;
-  
+  position: relative;
+   
+    background: repeating-linear-gradient(
+        to bottom,
+        rgba(255,255,255,0.05) 0px,
+        rgba(255,255,255,0.05) 4px,
+        transparent 6px,
+        transparent 12px
+    );
+    z-index: 10;
+    mix-blend-mode: screen;
+    animation: scan-move 1s linear infinite;
+ 
   
   .slide {
     height: 100%;
     width: 100%;
-    border: 6px solid magenta;
+   // border: 6px solid magenta;
     display: flex;
     align-self: center;
     justify-content: center;
-    
-    &__1 {
-      border-color: magenta;
-    }
-    &__2 {
-      border-color: red;
-    }
-    &__3 {
-      border-color: cyan;
-    }
   }
   
+}
+@keyframes scan-move {
+  from { background-position-y: 0; }
+  to   { background-position-y: 24px; }
 }

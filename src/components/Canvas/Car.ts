@@ -50,9 +50,22 @@ export class Car {
       const clone = this.models.police.clone(true);
       clone.position.set(positions[i].x, positions[i].y, positions[i].z);
       clone.rotation.set(0, rotations[i], 0);
+
+      clone.visible = false;
+
       scene.add(clone);
       this.policeClones.push(clone);
     }
+  }
+  public showClones() {
+    this.policeClones.forEach((clone) => {
+      clone.visible = true;
+    });
+  }
+  public hideClones() {
+    this.policeClones.forEach((clone) => {
+      clone.visible = false;
+    });
   }
   private loadModel(
     modelType: string,

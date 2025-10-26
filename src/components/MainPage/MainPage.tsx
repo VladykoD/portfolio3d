@@ -55,7 +55,6 @@ export const MainPage = () => {
       >
         <SwiperSlide className={clsx(styles.slide, styles.slide__1)}>
           <div>
-            0
             {/*
             <h1>
               Дарья Владыко,
@@ -66,7 +65,6 @@ export const MainPage = () => {
         </SwiperSlide>
         <SwiperSlide className={clsx(styles.slide, styles.slide__1)}>
           <div>
-            1
             {/*
             <p>
               10 лет в разработке. Мои проекты получили награды Red Dot, Awwwards, Tagline,
@@ -74,10 +72,10 @@ export const MainPage = () => {
             </p>*/}
           </div>
         </SwiperSlide>
-        <SwiperSlide className={clsx(styles.slide, styles.slide__1)}>2</SwiperSlide>
-        <SwiperSlide className={clsx(styles.slide, styles.slide__1)}>3</SwiperSlide>
-        <SwiperSlide className={clsx(styles.slide, styles.slide__1)}>4</SwiperSlide>
-        <SwiperSlide className={clsx(styles.slide, styles.slide__1)}>5</SwiperSlide>
+        <SwiperSlide className={clsx(styles.slide, styles.slide__1)}> </SwiperSlide>
+        <SwiperSlide className={clsx(styles.slide, styles.slide__1)}> </SwiperSlide>
+        <SwiperSlide className={clsx(styles.slide, styles.slide__1)}> </SwiperSlide>
+        <SwiperSlide className={clsx(styles.slide, styles.slide__1)}> </SwiperSlide>
       </Swiper>
     </main>
   );

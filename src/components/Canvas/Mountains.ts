@@ -10,7 +10,7 @@ import {
 } from 'three';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
 import { TextureLoad } from '@/components/Canvas/TextureLoad';
-import { BLUE, PURPLE } from '@/assets/helpers/variables';
+import { BLUE } from '@/assets/helpers/variables';
 
 export class TerrainPlane {
   private group: Group | null = null;
@@ -18,15 +18,20 @@ export class TerrainPlane {
   constructor() {
     this.group = new Group();
 
-    const mountain1 = this.createMountain(6, 22, 8, 20);
+    const mountain1 = this.createMountain(6, 16, 8, 16);
     mountain1.rotateX(-Math.PI / 2);
     mountain1.position.set(-4.61, -2.0, 67.9);
 
-    const mountain2 = this.createMountain(6, 22, 8, 20);
+    const mountain2 = this.createMountain(6, 16, 8, 16);
     mountain2.rotateX(-Math.PI / 2);
     mountain2.position.set(4.61, -2.0, 67.9);
 
-    this.group.add(mountain1, mountain2);
+    const mountain3 = this.createMountain(6, 30, 8, 10);
+    mountain3.rotateX(-Math.PI / 2);
+    mountain3.rotateZ(-Math.PI / 2);
+    mountain3.position.set(0, -2.0, -6);
+
+    this.group.add(mountain1, mountain2, mountain3);
   }
 
   // создание горы с заданными параметрами
@@ -44,8 +49,8 @@ export class TerrainPlane {
       map: mountainTexture,
       side: FrontSide,
       color: BLUE,
-      emissive: PURPLE,
-      emissiveIntensity: 0.3,
+      //emissive: PURPLE,
+      // emissiveIntensity: 0.3,
     });
 
     const mountain = new Mesh(geometry, material);
@@ -70,25 +75,26 @@ export class TerrainPlane {
 
       // Получаем нормализованные координаты от 0 до 1
       const normalizedX = vec2.x;
-      const normalizedY = vec2.y;
+      // const normalizedY = vec2.y;
 
       // Создаем маску только для X (ширины), чтобы высота была одинаковой по Y
       const edgeMaskX = 1 - Math.pow(Math.abs(normalizedX - 0.5) * 2, 1.5); // Уменьшаем степень для более резких склонов
 
       // Для Y используем почти постоянное значение с небольшим затуханием на краях
-      const edgeMaskY =
-        normalizedY > 0.05 && normalizedY < 0.95
+      /*  const edgeMaskY =
+        normalizedY > 0 && normalizedY < 1
           ? 1.0
           : Math.min(normalizedY / 0.05, (1 - normalizedY) / 0.05);
-
+     */
+      const edgeMaskY = 1;
       // Генерируем базовый шум
       vec2.add(uvShift).multiplyScalar(heightAmplitude * 5);
 
       let noise = 0;
       // Используем несколько слоев шума с разными частотами для создания более детализированного рельефа
       noise += perlin.noise(vec2.y * 0.5, vec2.x * 2, 0) * 1.2; // Усиливаем базовый шум
-      noise += perlin.noise(vec2.y * 1, vec2.x * 4, 0) * 0.7; // Добавляем средние детали
-      noise += perlin.noise(vec2.y * 2, vec2.x * 8, 0) * 0.3; // Добавляем мелкие детали
+      //noise += perlin.noise(vec2.y * 1, vec2.x * 4, 0) * 0.7; // Добавляем средние детали
+      //noise += perlin.noise(vec2.y * 2, vec2.x * 8, 0) * 0.3; // Добавляем мелкие детали
 
       // Используем абсолютное значение шума
       noise = Math.abs(noise);
@@ -100,7 +106,7 @@ export class TerrainPlane {
       const height = noise * heightAmplitude * edgeMaskX * edgeMaskY;
 
       // Добавляем более выраженные случайные пики
-      if (edgeMaskX > 0.4) {
+      if (edgeMaskX > 0.2) {
         // Расширяем область для пиков
         // Создаем более выраженные и разнообразные пики
         const spikeIntensity = Math.random() * Math.random(); // Квадратичное распределение для более редких высоких пиков

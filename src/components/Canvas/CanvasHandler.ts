@@ -1,14 +1,11 @@
-import { DirectionalLight, Fog, PerspectiveCamera, Scene, Texture, WebGLRenderer } from 'three';
+import { DirectionalLight, PerspectiveCamera, Scene, Texture, WebGLRenderer } from 'three';
 import { FrameHandler } from '@/assets/helpers/FrameHandler';
-// @ts-ignore
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls';
+
 import { Car } from '@/components/Canvas/Car';
 import { RoadPlane } from '@/components/Canvas/Road';
 import { Tunnel } from '@/components/Canvas/Tunnel';
 import { NightSky } from '@/components/Canvas/NightSky';
 import { TerrainPlane } from '@/components/Canvas/Mountains';
-// @ts-ignore
-import GUI from 'three/examples/jsm/libs/lil-gui.module.min';
 import gsap from 'gsap';
 import {
   cameraPosition,
@@ -16,6 +13,21 @@ import {
   cloneCarPositions,
   cloneCarRotations,
 } from '@/assets/helpers/positions';
+
+// @ts-ignore
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer';
+// @ts-ignore
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass';
+// @ts-ignore
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass';
+// @ts-ignore
+import { GammaCorrectionShader } from 'three/examples/jsm/shaders/GammaCorrectionShader';
+// @ts-ignore
+import { RGBShiftShader } from 'three/examples/jsm/shaders/RGBShiftShader';
+// @ts-ignore
+import { RenderPixelatedPass } from 'three/examples/jsm/postprocessing/RenderPixelatedPass';
+// @ts-ignore
+import { FilmPass } from 'three/examples/jsm/postprocessing/FilmPass';
 
 export class CanvasHandler {
   private readonly renderer: WebGLRenderer;
@@ -29,6 +41,11 @@ export class CanvasHandler {
   private readonly resizeHandler: () => void;
 
   private currentSlideIndex: number = 0;
+
+  public sizes: number[] = [1440, 800];
+
+  public effectComposer: EffectComposer;
+  public renderPass: RenderPass;
 
   /// elements
 
@@ -45,12 +62,12 @@ export class CanvasHandler {
       alpha: true,
     });
     this.scene = new Scene();
-
+    /*
     const color = 0x471f53;
     const near = 8; // расстояние, с которого начинается туман
     const far = 20; // расстояние, на котором туман достигает максимальной плотности
     this.scene.fog = new Fog(color, near, far);
-
+*/
     this.camera = new PerspectiveCamera(45, 1, 0.05, 150);
     this.camera.position.set(0, 0.5, 84);
 
@@ -64,6 +81,8 @@ export class CanvasHandler {
     this.lights.push(mainLight, mainLight2);
 
     this.createShapes();
+
+    this.postProcessing();
 
     // ресайз
     this.handleResize();
@@ -95,6 +114,7 @@ export class CanvasHandler {
 
     this.scene.clear();
     this.renderer.dispose();
+    this.effectComposer.dispose();
 
     window.removeEventListener('resize', this.resizeHandler);
   }
@@ -152,6 +172,15 @@ export class CanvasHandler {
       delay: cameraPosition[slideIndex][4] * multiplier,
       ease: cameraPosition[slideIndex][5],
       onComplete: () => {},
+      onStart: () => {
+        if (this.car) {
+          if (slideIndex < 5) {
+            this.car.hideClones();
+          } else {
+            this.car.showClones();
+          }
+        }
+      },
     });
 
     gsap.to(this.camera.rotation, {
@@ -171,6 +200,46 @@ export class CanvasHandler {
     }
   }
 
+  private postProcessing() {
+    this.effectComposer = new EffectComposer(this.renderer);
+    this.effectComposer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.effectComposer.setSize(this.sizes[0], this.sizes[1]);
+
+    this.renderPass = new RenderPass(this.scene, this.camera);
+    this.effectComposer.addPass(this.renderPass);
+
+    // bloom
+    /*
+    const unrealBloomPass = new UnrealBloomPass();
+    unrealBloomPass.strength = 0.1;
+    unrealBloomPass.radius = 0.2;
+    unrealBloomPass.threshold = 0.2;
+    this.effectComposer.addPass(unrealBloomPass);
+
+     */
+
+    const pixelSize = 2;
+    // пиксели
+    const renderPixelatedPass = new RenderPixelatedPass(pixelSize, this.scene, this.camera);
+
+    renderPixelatedPass.normalEdgeStrength = 0;
+    renderPixelatedPass.depthEdgeStrength = 0;
+    this.effectComposer.addPass(renderPixelatedPass);
+
+    // троение картинки, сдвиг rgb
+    const RGBShiftPass = new ShaderPass(RGBShiftShader);
+    RGBShiftPass.uniforms['amount'].value = 0.00215;
+    this.effectComposer.addPass(RGBShiftPass);
+
+    // шум пикселей
+    const filmPass = new FilmPass(0.6, 0.8, 256, false);
+    this.effectComposer.addPass(filmPass);
+
+    // правка цвета с rgb, должен быть последним
+    const gammaCorrectionPass = new ShaderPass(GammaCorrectionShader);
+    this.effectComposer.addPass(gammaCorrectionPass);
+  }
+
   private handleFrame() {
     if (document.hidden) return;
 
@@ -179,7 +248,9 @@ export class CanvasHandler {
     this.tunnel?.update(time);
 
     // Рендерим сцену
-    this.renderer.render(this.scene, this.camera);
+    // this.renderer.render(this.scene, this.camera);
+
+    this.effectComposer.render();
   }
 
   private handleResize() {
@@ -194,6 +265,11 @@ export class CanvasHandler {
     this.canvas.height = height * dpi;
 
     this.renderer.setSize(width, height, false);
+
+    this.effectComposer.setSize(width, height);
+    this.effectComposer.setPixelRatio(Math.min(dpi, 2));
+
+    this.sizes = [width, height];
 
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
