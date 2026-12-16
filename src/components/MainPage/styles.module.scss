@@ -1,6 +1,16 @@
 @import '@/styles/mixins';
 
 
+.preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
 .canvas {
   position: fixed;
   inset: 0;

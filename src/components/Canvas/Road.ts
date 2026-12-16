@@ -1,5 +1,6 @@
 import {
   BoxGeometry,
+  BufferGeometry,
   FrontSide,
   Group,
   Material,
@@ -73,15 +74,20 @@ export class RoadPlane {
   }
 
   public dispose() {
-    if (this.mesh) {
-      this.mesh.geometry.dispose();
-      if (this.mesh.material instanceof Material) {
-        this.mesh.material.dispose();
-      }
-      if (this.texture) {
-        this.texture.dispose();
-      }
-      this.mesh = null;
-    }
+    const geometries = new Set<BufferGeometry>();
+    const materials = new Set<Material>();
+
+    this.group.traverse((child) => {
+      if (!(child instanceof Mesh)) return;
+
+      geometries.add(child.geometry);
+      const list = Array.isArray(child.material) ? child.material : [child.material];
+      list.forEach((material) => materials.add(material));
+    });
+
+    geometries.forEach((geometry) => geometry.dispose());
+    materials.forEach((material) => material.dispose());
+    this.mesh = null;
+    this.texture = null;
   }
 }

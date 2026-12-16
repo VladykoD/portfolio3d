@@ -4,26 +4,41 @@ import { Swiper, SwiperSlide } from 'swiper/react';
 import { Mousewheel, Pagination } from 'swiper/modules';
 import 'swiper/css';
 import { useEffect, useRef, useState } from 'react';
-import { CanvasHandler } from '@/components/Canvas/CanvasHandler';
+import type { CanvasHandler } from '@/components/Canvas/CanvasHandler';
 
 export const MainPage = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const handlerRef = useRef<CanvasHandler | null>(null);
+  const slideRef = useRef(0);
   const [activeSlide, setActiveSlide] = useState(0);
+  const [sceneReady, setSceneReady] = useState(false);
+
+  slideRef.current = activeSlide;
 
   useEffect(() => {
     const canvas = canvasRef.current;
 
     if (!canvas) return;
 
-    const handler = new CanvasHandler(canvas);
+    let handler: CanvasHandler | null = null;
+    let cancelled = false;
 
-    handlerRef.current = handler;
+    import('@/components/Canvas/CanvasHandler').then(({ CanvasHandler: Handler }) => {
+      if (cancelled) return;
+
+      handler = new Handler(canvas, () => {
+        if (!cancelled) setSceneReady(true);
+      });
+      handlerRef.current = handler;
+      handler.updateSlide(slideRef.current);
+    });
 
     return () => {
-      handler.dispose();
+      cancelled = true;
+      handler?.dispose();
       handlerRef.current = null;
+      setSceneReady(false);
     };
   }, []);
 
@@ -36,6 +51,7 @@ export const MainPage = () => {
   return (
     <main className={clsx(styles.hero)}>
       <canvas ref={canvasRef} className={styles.canvas} />
+      {!sceneReady && <p className={styles.preloader}>Загрузка</p>}
       <Swiper
         className={styles.swiper}
         spaceBetween={0}

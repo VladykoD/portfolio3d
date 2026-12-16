@@ -1,13 +1,14 @@
 import {
   BackSide,
-  BufferAttribute,
+  BufferGeometry,
   CatmullRomCurve3,
   FrontSide,
   Group,
-  InstancedMesh,
+  Material,
   Mesh,
   MeshLambertMaterial,
   RingGeometry,
+  Texture,
   TubeGeometry,
   Vector3,
 } from 'three';
@@ -24,12 +25,14 @@ const pointsTunnel = [
 ];
 
 export class Tunnel {
-  private mesh: InstancedMesh | null = null;
-  private textMesh: InstancedMesh | null = null;
+  private mesh: Mesh | null = null;
+
   private group: Group | null = null;
 
+  private tubeTexture: Texture | null = null;
+
   private textOffset = 0;
-  private lastTime = 0;
+
   private speed = 0.0000002;
 
   constructor() {
@@ -37,50 +40,29 @@ export class Tunnel {
 
     const curve = new CatmullRomCurve3(pointsTunnel);
     const tubeGeometry = new TubeGeometry(curve, 52, 2, 8, false);
-    const tubeTexture = TextureLoad.loadTexture('/img/line-h.png', 1, 20);
+    this.tubeTexture = TextureLoad.loadTexture('/img/line-h.png', 1, 20);
 
     const tubeMaterial = new MeshLambertMaterial({
       color: YELLOW,
       side: BackSide,
-      map: tubeTexture,
-      transparent: true, // Включаем прозрачность
-      opacity: 1,
-      emissive: YELLOW, // цвет свечения
-      emissiveIntensity: 1,
-    });
-
-    this.mesh = new InstancedMesh(tubeGeometry, tubeMaterial, 1);
-    this.mesh.position.set(4, -1, 15);
-
-    const textTexture = TextureLoad.loadTexture('/img/text.png', 3.5, 1);
-
-    const textMaterial = new MeshLambertMaterial({
-      side: BackSide,
-      map: textTexture,
+      map: this.tubeTexture,
       transparent: true,
       opacity: 1,
       emissive: YELLOW,
       emissiveIntensity: 1,
     });
 
-    this.textMesh = new InstancedMesh(tubeGeometry, textMaterial, 1);
-    this.textMesh.position.set(4, -1, 15);
-
-    // Оптимизация для статических объектов
+    this.mesh = new Mesh(tubeGeometry, tubeMaterial);
+    this.mesh.position.set(4, -1, 15);
     this.mesh.matrixAutoUpdate = false;
     this.mesh.updateMatrix();
 
     this.group.add(this.mesh);
-
     this.addArch();
   }
 
   private addArch() {
-    // Создаем геометрию кольца
-    // Параметры: внутренний радиус, внешний радиус, сегменты по окружности, сегменты по радиусу
     const ringGeometry = new RingGeometry(1.99, 2.01, 8, 1);
-
-    // Создаем материал для кольца
     const ringMaterial = new MeshLambertMaterial({
       color: YELLOW,
       side: FrontSide,
@@ -88,14 +70,12 @@ export class Tunnel {
       emissiveIntensity: 0.5,
     });
 
-    // Создаем меш кольца
     const ringMesh1 = new Mesh(ringGeometry, ringMaterial);
     ringMesh1.position.set(0, -1, 57);
 
     const ringMesh2 = new Mesh(ringGeometry, ringMaterial);
     ringMesh2.position.set(4, -1, 20);
 
-    // Добавляем кольцо в группу
     this.group?.add(ringMesh1, ringMesh2);
   }
 
@@ -103,55 +83,33 @@ export class Tunnel {
     return this.group!;
   }
 
-  public update(time: number) {
-    // Рассчитываем время, прошедшее с последнего кадра
-    const deltaTime = (time - this.lastTime) / 1000; // Преобразуем в секунды
-    this.lastTime = time;
+  public update(delta: number) {
+    if (!this.tubeTexture) return;
 
-    // Обновляем смещение текстуры
-    this.textOffset += this.speed * deltaTime;
-
-    // Если текстура переместилась за пределы экрана, возвращаем ее в начало
-    if (this.textOffset > 1) {
-      this.textOffset -= 1;
-    }
-
-    // Обновляем UV-координаты текстуры
-    if (this.textMesh) {
-      const geometry = this.textMesh.geometry;
-      geometry.setAttribute(
-        'uv',
-        new BufferAttribute(
-          new Float32Array(
-            geometry.attributes.uv.array.map((value, index) => {
-              if (index % 2 === 0) {
-                return value + this.textOffset;
-              }
-              return value;
-            }),
-          ),
-          2,
-        ),
-      );
-    }
+    const deltaSeconds = (delta * 16.666) / 1000;
+    this.textOffset = (this.textOffset + this.speed * deltaSeconds) % 1;
+    this.tubeTexture.offset.x = this.textOffset;
   }
 
   public dispose() {
-    if (this.group) {
-      this.group.children.forEach((child) => {
-        if (child instanceof Mesh) {
-          child.geometry.dispose();
+    if (!this.group) return;
 
-          if (Array.isArray(child.material)) {
-            child.material.forEach((material) => material.dispose());
-          } else {
-            child.material.dispose();
-          }
-        }
-      });
+    const geometries = new Set<BufferGeometry>();
+    const materials = new Set<Material>();
 
-      this.group.clear();
-      this.group = null;
-    }
+    this.group.traverse((child) => {
+      if (!(child instanceof Mesh)) return;
+
+      geometries.add(child.geometry);
+      const list = Array.isArray(child.material) ? child.material : [child.material];
+      list.forEach((material) => materials.add(material));
+    });
+
+    geometries.forEach((geometry) => geometry.dispose());
+    materials.forEach((material) => material.dispose());
+    this.group.clear();
+    this.group = null;
+    this.mesh = null;
+    this.tubeTexture = null;
   }
 }

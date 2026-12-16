@@ -4,6 +4,7 @@ import {
   FrontSide,
   Group,
   Mesh,
+  MeshBasicMaterial,
   MeshLambertMaterial,
   PlaneGeometry,
   Vector2,
@@ -11,6 +12,8 @@ import {
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
 import { TextureLoad } from '@/components/Canvas/TextureLoad';
 import { BLUE } from '@/assets/helpers/variables';
+
+// https://threejs.org/docs/#api/en/geometries/ConeGeometry
 
 export class TerrainPlane {
   private group: Group | null = null;
@@ -26,12 +29,21 @@ export class TerrainPlane {
     mountain2.rotateX(-Math.PI / 2);
     mountain2.position.set(4.61, -2.0, 67.9);
 
-    const mountain3 = this.createMountain(6, 30, 8, 10);
-    mountain3.rotateX(-Math.PI / 2);
-    mountain3.rotateZ(-Math.PI / 2);
-    mountain3.position.set(0, -2.0, -6);
+    const cityWidth = 60;
+    const cityHeight = cityWidth * (194 / 1024);
+    const city = new Mesh(
+      new PlaneGeometry(cityWidth, cityHeight),
+      new MeshBasicMaterial({
+        map: TextureLoad.loadTexture('/img/city-skyline.png'),
+        transparent: true,
+        alphaTest: 0.1,
+        side: FrontSide,
+      }),
+    );
+    // z=-6 был в 22.5 от камеры последнего слайда; на 30% дальше
+    city.position.set(0, -2 + cityHeight / 2, -12.75);
 
-    this.group.add(mountain1, mountain2, mountain3);
+    this.group.add(mountain1, mountain2, city);
   }
 
   // создание горы с заданными параметрами

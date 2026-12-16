@@ -2,40 +2,50 @@ import { RepeatWrapping, Texture, TextureLoader } from 'three';
 
 export class TextureLoad {
   private static textureLoader = new TextureLoader();
+
   private static textureCache: Map<string, Texture> = new Map();
+
+  private static pending: Promise<void>[] = [];
 
   /**
    * Загружает текстуру с указанными параметрами повторения
    * @param path Путь к файлу текстуры
    * @param repeatX Коэффициент повторения по оси X
    * @param repeatY Коэффициент повторения по оси Y
-   * @param useCache Использовать ли кэширование (по умолчанию false)
+   * @param useCache Использовать ли кэширование (по умолчанию true)
    * @returns Объект текстуры
    */
   public static loadTexture(
     path: string,
     repeatX: number = 1,
     repeatY: number = 1,
-    useCache: boolean = false,
+    useCache: boolean = true,
   ): Texture {
-    // Создаем ключ для кэша
     const cacheKey = `${path}_${repeatX}_${repeatY}`;
 
-    // Проверяем, есть ли текстура в кэше
     if (useCache && this.textureCache.has(cacheKey)) {
       return this.textureCache.get(cacheKey)!;
     }
 
-    // Загружаем текстуру
-    const texture = this.textureLoader.load(path, (loadedTexture) => {
-      loadedTexture.wrapS = RepeatWrapping;
-      loadedTexture.wrapT = RepeatWrapping;
-      loadedTexture.repeat.set(repeatX, repeatY);
-      loadedTexture.anisotropy = 16;
-      loadedTexture.generateMipmaps = true;
+    let resolveReady = () => {};
+    const ready = new Promise<void>((resolve) => {
+      resolveReady = resolve;
     });
+    this.pending.push(ready);
 
-    // Сохраняем в кэш, если нужно
+    const texture = this.textureLoader.load(
+      path,
+      (loadedTexture) => {
+        loadedTexture.wrapS = RepeatWrapping;
+        loadedTexture.wrapT = RepeatWrapping;
+        loadedTexture.repeat.set(repeatX, repeatY);
+        loadedTexture.anisotropy = 4;
+        resolveReady();
+      },
+      undefined,
+      () => resolveReady(),
+    );
+
     if (useCache) {
       this.textureCache.set(cacheKey, texture);
     }
@@ -43,8 +53,13 @@ export class TextureLoad {
     return texture;
   }
 
-  // Очищает кэш текстур
+  public static whenReady(): Promise<void> {
+    return Promise.all(this.pending).then(() => undefined);
+  }
+
   public static clearCache(): void {
+    this.textureCache.forEach((texture) => texture.dispose());
     this.textureCache.clear();
+    this.pending = [];
   }
 }
