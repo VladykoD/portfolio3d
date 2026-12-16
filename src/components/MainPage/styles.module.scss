@@ -1,14 +1,50 @@
 @import '@/styles/mixins';
 
-
+.reveal,
 .preloader {
   position: fixed;
   inset: 0;
   z-index: 11;
+  pointer-events: none;
+}
+
+.reveal {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+
+.preloader {
   display: flex;
   align-items: center;
   justify-content: center;
-  pointer-events: none;
+  background: var(--bg);
+}
+
+.preloaderText {
+  color: var(--white);
+}
+
+.progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: color-mix(in srgb, var(--yellow) 12%, transparent);
+}
+
+.progressBar {
+  width: 100%;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: var(--yellow);
+  box-shadow:
+    0 0 6px var(--yellow),
+    0 0 14px color-mix(in srgb, var(--yellow) 90%, transparent),
+    0 0 28px color-mix(in srgb, var(--yellow) 60%, transparent),
+    0 -6px 24px color-mix(in srgb, var(--yellow) 35%, transparent);
 }
 
 .canvas {

@@ -6,6 +6,7 @@ import { RoadPlane } from '@/components/Canvas/Road';
 import { NightSky } from '@/components/Canvas/NightSky';
 import { TerrainPlane } from '@/components/Canvas/Mountains';
 import { TextureLoad } from '@/components/Canvas/TextureLoad';
+import { LoadProgress } from '@/components/Canvas/LoadProgress';
 import gsap from 'gsap';
 import {
   cameraPosition,
@@ -50,6 +51,8 @@ export class CanvasHandler {
 
   private disposed = false;
 
+  private unsubscribeProgress: (() => void) | null = null;
+
   public sizes: number[] = [1440, 800];
 
   public effectComposer: EffectComposer | null = null;
@@ -69,7 +72,13 @@ export class CanvasHandler {
   public constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly onReady?: () => void,
+    private readonly onProgress?: (progress: number) => void,
   ) {
+    LoadProgress.attach();
+    LoadProgress.trackImage('/img/stars3.svg');
+    LoadProgress.trackImage('/img/bg.svg');
+    this.unsubscribeProgress = LoadProgress.subscribe((progress) => this.onProgress?.(progress));
+
     this.renderer = new WebGLRenderer({
       canvas,
       alpha: true,
@@ -107,6 +116,8 @@ export class CanvasHandler {
     this.disposed = true;
 
     this.frameHandler.stop();
+    this.unsubscribeProgress?.();
+    this.unsubscribeProgress = null;
     window.removeEventListener('resize', this.resizeHandler);
     document.removeEventListener('visibilitychange', this.onVisibility);
 
@@ -167,7 +178,6 @@ export class CanvasHandler {
     this.pendingSlide = null;
 
     if (!document.hidden) this.frameHandler.start();
-    this.onReady?.();
   }
 
   public updateSlide(slideIndex: number) {
@@ -242,6 +252,13 @@ export class CanvasHandler {
 
     this.nightSky?.update(delta, this.camera, this.sizes[1]);
     this.effectComposer.render();
+
+    // Первый кадр уже виден под прелоадером, в том числе после возврата на вкладку.
+    if (this.unsubscribeProgress) {
+      this.unsubscribeProgress();
+      this.unsubscribeProgress = null;
+      this.onReady?.();
+    }
   }
 
   private handleResize() {
