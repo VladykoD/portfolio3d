@@ -31,7 +31,7 @@ Next.js 14 Pages, React 18, TypeScript, SCSS Modules, Three.js 0.163, GSAP, Swip
 - `nextjs-react-typescript`, `typescript`, `scss-modules-next` — страницы, типы, стили
 - `frontend-ui-engineering` — кнопки и блоки страницы
 
-По задаче: `interactive-ui`, `browser-testing-with-devtools`, `media-lazy-motion`, `scroll-lock-transitions`.
+По задаче: `interactive-ui`, `browser-testing-with-devtools`, `media-lazy-motion`, `scroll-lock-transitions`, `mountain-noise`.
 
 Не использовать: `vite`, `webgl2-scene-pipeline`, `webgl2-twgl-handler`, `webgl2-raw-effect-handler`, `game/*`, `ts-animation-timeline`, `effector-ui-state`, `layout-resilience`, `axios-api-layer`, `next-pages-isr`, `lottie`, `msdf-*`, `svg-sprite`.
 

@@ -3,7 +3,6 @@ import { FrameHandler } from '@/assets/helpers/FrameHandler';
 
 import { Car } from '@/components/Canvas/Car';
 import { RoadPlane } from '@/components/Canvas/Road';
-import { Tunnel } from '@/components/Canvas/Tunnel';
 import { NightSky } from '@/components/Canvas/NightSky';
 import { TerrainPlane } from '@/components/Canvas/Mountains';
 import { TextureLoad } from '@/components/Canvas/TextureLoad';
@@ -60,8 +59,6 @@ export class CanvasHandler {
   private car: Car | null = null;
 
   private roadPlane: RoadPlane | null = null;
-
-  private tunnel: Tunnel | null = null;
 
   private nightSky: NightSky | null = null;
 
@@ -127,7 +124,6 @@ export class CanvasHandler {
 
     this.car?.dispose();
     this.roadPlane?.dispose();
-    this.tunnel?.dispose();
     this.nightSky?.dispose();
     this.terrainPlane?.dispose();
 
@@ -140,13 +136,11 @@ export class CanvasHandler {
   public async createShapes() {
     this.car = new Car();
     this.roadPlane = new RoadPlane();
-    this.tunnel = new Tunnel();
     this.nightSky = new NightSky();
     this.terrainPlane = new TerrainPlane();
 
     this.scene.add(
       this.roadPlane.getGroup(),
-      this.tunnel.getGroup(),
       this.nightSky.getGroup(),
       this.terrainPlane.getGroup(),
     );
@@ -163,6 +157,8 @@ export class CanvasHandler {
       this.scene.add(policeMesh);
       this.car.addPoliceClones(3, cloneCarPositions, cloneCarRotations, this.scene);
     }
+
+    this.car.mountDebug();
 
     this.postProcessing();
     this.handleResize();
@@ -244,7 +240,6 @@ export class CanvasHandler {
   private handleFrame(delta: number) {
     if (this.disposed || !this.effectComposer) return;
 
-    this.tunnel?.update(delta);
     this.nightSky?.update(delta, this.camera, this.sizes[1]);
     this.effectComposer.render();
   }
