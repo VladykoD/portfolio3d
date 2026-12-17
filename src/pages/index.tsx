@@ -8,12 +8,6 @@ export default function Home() {
         <title>здесь title</title>
 
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link
-          rel="preload"
-          as="image"
-          href="/img/reveal.webp"
-          media="(prefers-reduced-motion: no-preference)"
-        />
         <link rel="shortcut icon" href="/favicon/favicon.ico" />
 
         <link rel="icon" type="image/png" href="/favicon/favicon-96x96.png" sizes="96x96" />

@@ -1,4 +1,11 @@
-import { DirectionalLight, PerspectiveCamera, Scene, Texture, WebGLRenderer } from 'three';
+import {
+  DirectionalLight,
+  PerspectiveCamera,
+  Scene,
+  Texture,
+  Vector2,
+  WebGLRenderer,
+} from 'three';
 import { FrameHandler } from '@/assets/helpers/FrameHandler';
 
 import { Car } from '@/components/Canvas/Car';
@@ -7,6 +14,7 @@ import { NightSky } from '@/components/Canvas/NightSky';
 import { TerrainPlane } from '@/components/Canvas/Mountains';
 import { TextureLoad } from '@/components/Canvas/TextureLoad';
 import { LoadProgress } from '@/components/Canvas/LoadProgress';
+import { RevealShader } from '@/components/Canvas/RevealShader';
 import gsap from 'gsap';
 import {
   cameraPosition,
@@ -51,7 +59,16 @@ export class CanvasHandler {
 
   private disposed = false;
 
-  private unsubscribeProgress: (() => void) | null = null;
+  private revealPass: ShaderPass | null = null;
+
+  private revealTween: gsap.core.Tween | null = null;
+
+  private revealTime = 0;
+
+  private renderedFrames = 0;
+
+  private readonly reducedMotion =
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   public sizes: number[] = [1440, 800];
 
@@ -111,6 +128,8 @@ export class CanvasHandler {
     void this.createShapes();
   }
 
+  private unsubscribeProgress: (() => void) | null = null;
+
   public dispose() {
     if (this.disposed) return;
     this.disposed = true;
@@ -118,6 +137,8 @@ export class CanvasHandler {
     this.frameHandler.stop();
     this.unsubscribeProgress?.();
     this.unsubscribeProgress = null;
+    this.revealTween?.kill();
+    this.revealTween = null;
     window.removeEventListener('resize', this.resizeHandler);
     document.removeEventListener('visibilitychange', this.onVisibility);
 
@@ -178,6 +199,91 @@ export class CanvasHandler {
     this.pendingSlide = null;
 
     if (!document.hidden) this.frameHandler.start();
+
+    // Ждём пару отрисованных кадров, чтобы шейдеры скомпилировались до раскрытия.
+    this.waitForFrames(2).then(() => {
+      if (this.disposed) return;
+      this.onProgress?.(1);
+      this.onReady?.();
+    });
+  }
+
+  private waitForFrames(count: number): Promise<void> {
+    const target = this.renderedFrames + count;
+
+    return new Promise((resolve) => {
+      const check = () => {
+        if (this.disposed || this.renderedFrames >= target || document.hidden) resolve();
+        else requestAnimationFrame(check);
+      };
+      check();
+    });
+  }
+
+  /**
+   * Запускает раскрытие сцены.
+   * onStarted вызывается после первого отрисованного кадра раскрытия (uProgress = 0,
+   * фон #01010E и центральная линия) — в этот момент DOM-полосу загрузки можно убрать без мигания.
+   */
+  public reveal(onComplete?: () => void, onStarted?: () => void) {
+    if (this.disposed || !this.revealPass) {
+      onStarted?.();
+      onComplete?.();
+      return;
+    }
+
+    this.revealTween?.kill();
+
+    if (this.reducedMotion) {
+      // Без движения: просто проявляем сцену.
+      this.revealPass.enabled = false;
+      onStarted?.();
+      // Глобальный CSS отключает transition при reduced motion, поэтому анимируем через gsap.
+      gsap.fromTo(
+        this.renderer.domElement,
+        { opacity: 0 },
+        {
+          opacity: 1,
+          duration: 0.6,
+          ease: 'power1.out',
+          onComplete: () => {
+            gsap.set(this.renderer.domElement, { clearProps: 'opacity' });
+            onComplete?.();
+          },
+        },
+      );
+      return;
+    }
+
+    const uniforms = this.revealPass.uniforms;
+    uniforms['uProgress'].value = 0;
+    this.revealPass.enabled = true;
+    // Первый кадр с центральной линией рисуем до старта анимации,
+    // затем сообщаем, что DOM-оверлей можно снять.
+    const startFrame = this.renderedFrames + 1;
+    const waitStart = () => {
+      if (this.disposed) return;
+      if (this.renderedFrames >= startFrame) {
+        onStarted?.();
+        this.revealTween?.play();
+        return;
+      }
+      requestAnimationFrame(waitStart);
+    };
+    requestAnimationFrame(waitStart);
+
+    this.revealTween = gsap.to(uniforms['uProgress'], {
+      value: 1,
+      duration: 2.4,
+      ease: 'none',
+      paused: true,
+      onComplete: () => {
+        uniforms['uProgress'].value = 1;
+        if (this.revealPass) this.revealPass.enabled = false;
+        this.revealTween = null;
+        onComplete?.();
+      },
+    });
   }
 
   public updateSlide(slideIndex: number) {
@@ -245,20 +351,24 @@ export class CanvasHandler {
 
     const gammaCorrectionPass = new ShaderPass(GammaCorrectionShader);
     this.effectComposer.addPass(gammaCorrectionPass);
+
+    this.revealPass = new ShaderPass(RevealShader);
+    this.effectComposer.addPass(this.revealPass);
+
+    if (this.reducedMotion) this.revealPass.enabled = false;
   }
 
   private handleFrame(delta: number) {
     if (this.disposed || !this.effectComposer) return;
 
     this.nightSky?.update(delta, this.camera, this.sizes[1]);
-    this.effectComposer.render();
-
-    // Первый кадр уже виден под прелоадером, в том числе после возврата на вкладку.
-    if (this.unsubscribeProgress) {
-      this.unsubscribeProgress();
-      this.unsubscribeProgress = null;
-      this.onReady?.();
+    if (this.revealPass?.enabled) {
+      this.revealTime += delta / 60;
+      this.revealPass.uniforms['uTime'].value = this.revealTime;
     }
+
+    this.effectComposer.render();
+    this.renderedFrames += 1;
   }
 
   private handleResize() {
@@ -274,6 +384,13 @@ export class CanvasHandler {
 
     this.effectComposer?.setPixelRatio(pixelRatio);
     this.effectComposer?.setSize(width, height);
+
+    if (this.revealPass) {
+      (this.revealPass.uniforms['uResolution'].value as Vector2).set(
+        width * pixelRatio,
+        height * pixelRatio,
+      );
+    }
 
     this.sizes = [width, height];
     this.camera.aspect = width / height;

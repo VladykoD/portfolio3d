@@ -1,20 +1,10 @@
 @import '@/styles/mixins';
 
-.reveal,
 .preloader {
   position: fixed;
   inset: 0;
   z-index: 11;
   pointer-events: none;
-}
-
-.reveal {
-  width: 100%;
-  height: 100%;
-  object-fit: fill;
-}
-
-.preloader {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -22,24 +12,79 @@
 }
 
 .preloaderText {
+  position: absolute;
+  left: 50%;
+  // Надпись сидит чуть выше центра, полоса — ровно на 50% высоты.
+  bottom: calc(50% + 14px);
+  transform: translateX(-50%);
+  margin: 0;
   color: var(--white);
+  white-space: nowrap;
+  animation: loader-text-flicker 3.2s steps(1, end) infinite;
+
+  // Цветные копии текста для коротких глич-срезов.
+  &::before,
+  &::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    visibility: var(--glitch-copies, visible);
+  }
+
+  &::before {
+    color: var(--pink);
+    animation: loader-text-glitch-a 2.6s steps(1, end) infinite;
+  }
+
+  &::after {
+    color: var(--blue-light);
+    animation: loader-text-glitch-b 2.6s steps(1, end) infinite;
+  }
+}
+
+@keyframes loader-text-glitch-a {
+  0%, 86%, 92%, 100% { opacity: 0; transform: none; clip-path: inset(0 0 100% 0); }
+  87% { opacity: 0.9; transform: translate(-3px, -1px); clip-path: inset(0 0 58% 0); }
+  89% { opacity: 0.9; transform: translate(2px, 0); clip-path: inset(45% 0 20% 0); }
+  91% { opacity: 0.7; transform: translate(-2px, 1px); clip-path: inset(70% 0 0 0); }
+}
+
+@keyframes loader-text-glitch-b {
+  0%, 86%, 92%, 100% { opacity: 0; transform: none; clip-path: inset(100% 0 0 0); }
+  87% { opacity: 0.9; transform: translate(3px, 1px); clip-path: inset(55% 0 0 0); }
+  89% { opacity: 0.9; transform: translate(-2px, 0); clip-path: inset(15% 0 50% 0); }
+  91% { opacity: 0.7; transform: translate(2px, -1px); clip-path: inset(0 0 72% 0); }
+}
+
+@keyframes loader-text-flicker {
+  0%, 100% { opacity: 1; }
+  41% { opacity: 1; }
+  42% { opacity: 0.72; }
+  43% { opacity: 1; }
+  44% { opacity: 0.85; }
+  45% { opacity: 1; }
 }
 
 .progress {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
+  // Ось полосы совпадает с центральной линией y = 0.5 в RevealShader.
+  top: 50%;
   height: 3px;
-  background: color-mix(in srgb, var(--yellow) 12%, transparent);
+  transform: translateY(-50%);
 }
 
 .progressBar {
   width: 100%;
   height: 100%;
   transform: scaleX(0);
-  transform-origin: left center;
+  // Заполняется от центра к краям.
+  transform-origin: center center;
   background: var(--yellow);
+  animation: loader-bar-glitch 3.4s steps(1, end) infinite;
   box-shadow:
     0 0 6px var(--yellow),
     0 0 14px color-mix(in srgb, var(--yellow) 90%, transparent),
@@ -116,4 +161,45 @@
 @keyframes scan-move {
   from { background-position-y: 0; }
   to   { background-position-y: 24px; }
+}
+
+@keyframes loader-bar-glitch {
+  0%, 100% {
+    opacity: 1;
+    filter: none;
+    box-shadow:
+      0 0 6px var(--yellow),
+      0 0 14px color-mix(in srgb, var(--yellow) 90%, transparent),
+      0 0 28px color-mix(in srgb, var(--yellow) 60%, transparent),
+      0 -6px 24px color-mix(in srgb, var(--yellow) 35%, transparent);
+  }
+  30% { opacity: 0.82; }
+  31% { opacity: 1; }
+  63% {
+    filter: drop-shadow(3px 0 0 var(--pink)) drop-shadow(-3px 0 0 var(--blue-light));
+    box-shadow:
+      0 0 8px var(--yellow),
+      0 0 18px color-mix(in srgb, var(--yellow) 90%, transparent),
+      0 0 32px color-mix(in srgb, var(--pink) 55%, transparent);
+  }
+  65% { filter: none; }
+  66% {
+    opacity: 0.9;
+    filter: drop-shadow(-2px 0 0 var(--blue-light));
+  }
+  67% { opacity: 1; filter: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preloaderText,
+  .preloaderText::before,
+  .preloaderText::after,
+  .progressBar {
+    animation: none !important;
+  }
+
+  .preloaderText::before,
+  .preloaderText::after {
+    opacity: 0;
+  }
 }

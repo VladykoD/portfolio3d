@@ -7,11 +7,17 @@ import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import type { CanvasHandler } from '@/components/Canvas/CanvasHandler';
 
-type LoaderPhase = 'loading' | 'starting' | 'playing' | 'done';
+type LoaderPhase = 'loading' | 'revealing' | 'done';
+
+// Пауза на заполненном прогресс-баре перед раскрытием.
+// Короткая пауза на заполненной полосе перед раскрытием.
+const LOADED_BEAT = 180;
 
 export const MainPage = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const loaderRef = useRef<HTMLDivElement | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
+  const textRef = useRef<HTMLParagraphElement | null>(null);
 
   const handlerRef = useRef<CanvasHandler | null>(null);
   const slideRef = useRef(0);
@@ -23,12 +29,61 @@ export const MainPage = () => {
   useEffect(() => {
     const canvas = canvasRef.current;
     const bar = barRef.current;
+    const loader = loaderRef.current;
+    const text = textRef.current;
     if (!canvas) return;
 
     let handler: CanvasHandler | null = null;
     let cancelled = false;
+    let raf = 0;
+    let beatTimer = 0;
     let target = 0;
+    let shown = 0;
+    let ready = false;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    // Полоса плавно догоняет реальный прогресс, без рывков между файлами.
+    const tick = () => {
+      if (cancelled) return;
+      shown += (target - shown) * 0.12;
+      if (target - shown < 0.002) shown = target;
+      if (bar) bar.style.transform = `scaleX(${shown})`;
+
+      if (ready && shown >= 1) {
+        beatTimer = window.setTimeout(() => {
+          if (cancelled) return;
+          if (!handler) {
+            setPhase('done');
+            return;
+          }
+          // Шейдер рисует первый кадр (фон #01010E + центральная линия), и только потом
+          // фон оверлея и DOM-полоса мгновенно убираются — линия подменяется без мигания.
+          handler.reveal(
+            () => setPhase('done'),
+            () => {
+              if (cancelled) return;
+              setPhase('revealing');
+              if (loader) loader.style.background = 'transparent';
+              if (bar) bar.style.visibility = 'hidden';
+              if (text) {
+                // CSS-анимация мерцания держит opacity, поэтому на время ухода её выключаем.
+                text.style.animation = 'none';
+                text.style.setProperty('--glitch-copies', 'hidden');
+                gsap.to(text, {
+                  opacity: 0,
+                  duration: reducedMotion.matches ? 0 : 0.25,
+                  ease: 'none',
+                });
+              }
+            },
+          );
+        }, LOADED_BEAT);
+        return;
+      }
+
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
 
     import('@/components/Canvas/CanvasHandler').then(({ CanvasHandler: Handler }) => {
       if (cancelled) return;
@@ -36,18 +91,11 @@ export const MainPage = () => {
       handler = new Handler(
         canvas,
         () => {
-          if (!bar) return;
-          gsap.to(bar, {
-            scaleX: 1,
-            duration: reducedMotion.matches ? 0 : 0.25 / 1.3,
-            overwrite: true,
-            onComplete: () => setPhase(reducedMotion.matches ? 'done' : 'starting'),
-          });
+          ready = true;
+          target = 1;
         },
         (progress) => {
-          if (!bar) return;
-          target = Math.max(target, Math.min(progress, 0.99));
-          gsap.to(bar, { scaleX: target, duration: reducedMotion.matches ? 0 : 0.3 / 1.3, overwrite: true });
+          target = Math.max(target, Math.min(progress, ready ? 1 : 0.99));
         },
       );
       handlerRef.current = handler;
@@ -56,19 +104,13 @@ export const MainPage = () => {
 
     return () => {
       cancelled = true;
-      if (bar) gsap.killTweensOf(bar);
+      cancelAnimationFrame(raf);
+      window.clearTimeout(beatTimer);
+      if (text) gsap.killTweensOf(text);
       handler?.dispose();
       handlerRef.current = null;
     };
   }, []);
-
-  useEffect(() => {
-    if (phase !== 'starting' && phase !== 'playing') return;
-
-    // Не держим сцену закрытой при зависшей загрузке. Последний кадр WebP прозрачный.
-    const timer = window.setTimeout(() => setPhase('done'), phase === 'starting' ? 5000 : 3600);
-    return () => window.clearTimeout(timer);
-  }, [phase]);
 
   useEffect(() => {
     if (handlerRef.current) {
@@ -79,20 +121,11 @@ export const MainPage = () => {
   return (
     <main className={clsx(styles.hero)}>
       <canvas ref={canvasRef} className={styles.canvas} />
-      {(phase === 'starting' || phase === 'playing') && (
-        <img
-          className={styles.reveal}
-          src="/img/reveal.webp"
-          alt=""
-          width={592}
-          height={772}
-          onLoad={() => setPhase('playing')}
-          onError={() => setPhase('done')}
-        />
-      )}
-      {(phase === 'loading' || phase === 'starting') && (
-        <div className={styles.preloader}>
-          <p className={styles.preloaderText}>Загрузка</p>
+      {(phase === 'loading' || phase === 'revealing') && (
+        <div ref={loaderRef} className={styles.preloader}>
+          <p ref={textRef} className={styles.preloaderText} data-text="Загрузка">
+            Загрузка
+          </p>
           <div
             className={styles.progress}
             role="progressbar"
