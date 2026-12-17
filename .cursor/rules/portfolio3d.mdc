@@ -9,9 +9,9 @@ Next.js 14 Pages, React 18, TypeScript, SCSS Modules, Three.js 0.163, GSAP, Swip
 
 Цепочка экрана: `src/pages/index.tsx` → `src/components/MainPage/MainPage.tsx` → `src/components/Canvas/CanvasHandler.ts`.
 
-Сцена: `Car`, `Road`, `Tunnel`, `NightSky`, `Mountains`. Стилистика сцены — Synthwave. Цикл — `src/assets/helpers/FrameHandler.ts`. Слайды — вертикальный Swiper, `updateSlide`. Анимация камеры и машин — GSAP. `dispose` уже есть.
+Сцена: `Car`, `Road`, `RoadMarkings`, `NightSky`, `Mountains`. Стилистика сцены — Synthwave. Цикл — `src/assets/helpers/FrameHandler.ts`. Слайды — вертикальный Swiper, `updateSlide`. Анимация камеры и машин — GSAP. `dispose` уже есть.
 
-Новые объекты сцены класть в `src/components/Canvas/`. Хуки и хелперы не переписывать: они в `src/hooks/` и `src/assets/helpers/`. Брать локальные копии, не создавать новые.
+Новый объект сцены — папка в `src/components/Canvas/`. Хуки и хелперы не переписывать: они в `src/hooks/` и `src/assets/helpers/`. Брать локальные копии, не создавать новые.
 
 Анимация — GSAP. Ручной таймлайн не подменять.
 
@@ -43,6 +43,6 @@ Next.js 14 Pages, React 18, TypeScript, SCSS Modules, Three.js 0.163, GSAP, Swip
 
 Точечная правка на `shaders/std` начинается с чтения этих двух файлов. Эффект собирается словами std и монтируется через `shaders/react`. Сырой WGSL — только если слова std нет.
 
-`Car`, `Road`, `Tunnel`, `NightSky`, `Mountains`, bloom, film и RGB shift остаются в `CanvasHandler` на Three.js.
+`Car`, `Road`, `RoadMarkings`, `NightSky`, `Mountains`, bloom, film и RGB shift остаются в `CanvasHandler` на Three.js.
 
 Пакет `shaders` ставить только когда точечная правка требует `shaders/std`. MCP `npx shaders install-mcp` не ставить.

@@ -1,17 +1,24 @@
 import {
   DirectionalLight,
+  Fog,
+  Light,
   PerspectiveCamera,
   Scene,
   Texture,
   Vector2,
   WebGLRenderer,
 } from 'three';
+import GUI from 'lil-gui';
+import { PURPLE } from '@/assets/helpers/variables';
 import { FrameHandler } from '@/assets/helpers/FrameHandler';
 
-import { Car } from '@/components/Canvas/Car';
-import { RoadPlane } from '@/components/Canvas/Road';
-import { NightSky } from '@/components/Canvas/NightSky';
-import { TerrainPlane } from '@/components/Canvas/Mountains';
+import { Car } from '@/components/Canvas/Car/Car';
+import { Road } from '@/components/Canvas/Road/Road';
+import { NightSky } from '@/components/Canvas/NightSky/NightSky';
+import { Sun } from '@/components/Canvas/Sun/Sun';
+import { City } from '@/components/Canvas/City/City';
+import { CitySmoke } from '@/components/Canvas/City/CitySmoke';
+import { Mountains } from '@/components/Canvas/Mountains/Mountains';
 import { TextureLoad } from '@/components/Canvas/TextureLoad';
 import { LoadProgress } from '@/components/Canvas/LoadProgress';
 import { RevealShader } from '@/components/Canvas/RevealShader';
@@ -78,11 +85,19 @@ export class CanvasHandler {
 
   private car: Car | null = null;
 
-  private roadPlane: RoadPlane | null = null;
+  private road: Road | null = null;
 
   private nightSky: NightSky | null = null;
 
-  private terrainPlane: TerrainPlane | null = null;
+  private sun: Sun | null = null;
+
+  private citySmoke: CitySmoke | null = null;
+
+  private horizonGui: GUI | null = null;
+
+  private mountains: Mountains | null = null;
+
+  private city: City | null = null;
 
   private lights: DirectionalLight[] = [];
 
@@ -105,8 +120,10 @@ export class CanvasHandler {
     this.camera.position.set(0, 0.5, 84);
 
     const mainLight = new DirectionalLight(0xffffff, 8);
+    mainLight.name = 'main';
     mainLight.position.set(-0.4, 6.3, 4);
     const mainLight2 = new DirectionalLight(0xffffff, 8);
+    mainLight2.name = 'main 2';
     mainLight2.position.set(0.4, 1.3, 4);
 
     this.scene.add(mainLight, mainLight2);
@@ -154,10 +171,17 @@ export class CanvasHandler {
       light.dispose();
     });
 
+    this.horizonGui?.destroy();
+    this.horizonGui = null;
+    this.scene.fog = null;
+
     this.car?.dispose();
-    this.roadPlane?.dispose();
+    this.road?.dispose();
     this.nightSky?.dispose();
-    this.terrainPlane?.dispose();
+    this.sun?.dispose();
+    this.citySmoke?.dispose();
+    this.mountains?.dispose();
+    this.city?.dispose();
 
     this.scene.clear();
     this.effectComposer?.dispose();
@@ -167,15 +191,22 @@ export class CanvasHandler {
 
   public async createShapes() {
     this.car = new Car();
-    this.roadPlane = new RoadPlane();
+    this.road = new Road();
     this.nightSky = new NightSky();
-    this.terrainPlane = new TerrainPlane();
+    this.sun = new Sun();
+    this.citySmoke = new CitySmoke();
+    this.mountains = new Mountains();
+    this.city = new City();
 
     this.scene.add(
-      this.roadPlane.getGroup(),
+      this.road.getGroup(),
       this.nightSky.getGroup(),
-      this.terrainPlane.getGroup(),
+      this.mountains.getGroup(),
+      this.sun.getGroup(),
+      this.citySmoke.getGroup(),
+      this.city.getGroup(),
     );
+    this.mountFog();
 
     await Promise.all([this.car.load(), TextureLoad.whenReady()]);
     if (this.disposed) return;
@@ -191,6 +222,7 @@ export class CanvasHandler {
     }
 
     this.car.mountDebug();
+    this.mountLightDebug();
 
     this.postProcessing();
     this.handleResize();
@@ -329,6 +361,47 @@ export class CanvasHandler {
 
     this.car?.moveTo(slideIndex, multiplier);
     this.nightSky?.moveTo(slideIndex, multiplier);
+    this.citySmoke?.setSlide(slideIndex, multiplier);
+  }
+
+  private mountFog() {
+    this.scene.fog = new Fog(PURPLE, 12.5, 36);
+    if (process.env.NODE_ENV === 'production') return;
+
+    const gui = new GUI({ title: 'горизонт', closeFolders: true });
+    const state = { preview: false };
+    gui.add(state, 'preview').name('превью слайда 5').onChange((on: boolean) => {
+      this.citySmoke?.setPreview(on);
+    });
+    if (this.scene.fog instanceof Fog) this.citySmoke?.mountDebug(gui, this.scene.fog);
+    gui.close();
+    this.horizonGui = gui;
+  }
+
+  private mountLightDebug() {
+    const gui = this.horizonGui;
+    if (!gui) return;
+
+    const root = gui.addFolder('свет');
+    const used = new Set<string>();
+    this.scene.traverse((node) => {
+      if (!(node instanceof Light) || !node.visible) return;
+      let title = node.name || node.type;
+      if (used.has(title)) {
+        let index = 2;
+        while (used.has(`${title} ${index}`)) index += 1;
+        title = `${title} ${index}`;
+      }
+      used.add(title);
+      const folder = root.addFolder(title);
+      const max = Math.max(node.intensity * 4, 8);
+      folder.add(node, 'visible');
+      folder.addColor(node, 'color');
+      folder.add(node, 'intensity', 0, max, 0.1);
+      folder.add(node.position, 'x', -40, 40, 0.1);
+      folder.add(node.position, 'y', -40, 40, 0.1);
+      folder.add(node.position, 'z', -40, 40, 0.1);
+    });
   }
 
   private postProcessing() {
@@ -362,6 +435,8 @@ export class CanvasHandler {
     if (this.disposed || !this.effectComposer) return;
 
     this.nightSky?.update(delta, this.camera, this.sizes[1]);
+    this.sun?.update(delta, this.camera, this.sizes[1]);
+    this.citySmoke?.update(delta);
     if (this.revealPass?.enabled) {
       this.revealTime += delta / 60;
       this.revealPass.uniforms['uTime'].value = this.revealTime;

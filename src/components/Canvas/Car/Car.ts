@@ -9,8 +9,8 @@ import {
   HandleRotationType,
   policePosition,
   policeRotation,
-} from '../../assets/helpers/positions';
-import { bindCar, CarChase } from '@/components/Canvas/chase';
+} from '../../../assets/helpers/positions';
+import { bindCar, CarChase } from './chase';
 
 const textureKeys = [
   'map',
@@ -48,16 +48,16 @@ export class Car {
 
   public load(): Promise<void> {
     return Promise.all([
-      // Ширина GLB 2.46. Масштаб 0.35 даёт ширину старой машины (~0.87).
+      // Ширина GLB 2.46. Масштаб 0.4375 = 0.35 × 1.25.
       this.loadModel('car', '/models/Vector.glb', {
         position: { x: carPosition[0][0], y: carPosition[0][1], z: carPosition[0][2] },
         rotation: { x: 0, y: carRotation[0][0], z: 0 },
-        scale: { x: 0.35, y: 0.35, z: 0.35 },
+        scale: { x: 0.4375, y: 0.4375, z: 0.4375 },
       }),
       this.loadModel('police', '/models/Precinct.glb', {
         position: { x: policePosition[0][0], y: policePosition[0][1], z: policePosition[0][2] },
         rotation: { x: 0, y: policeRotation[0][0], z: 0 },
-        scale: { x: 0.35, y: 0.35, z: 0.35 },
+        scale: { x: 0.4375, y: 0.4375, z: 0.4375 },
       }),
     ]).then(() => undefined);
   }
@@ -145,7 +145,7 @@ export class Car {
   public mountDebug() {
     if (process.env.NODE_ENV === 'production' || this.chaseGui || this.disposed) return;
 
-    const gui = new GUI({ title: 'chase' });
+    const gui = new GUI({ title: 'chase', closeFolders: true });
     gui.domElement.style.left = '0';
     gui.domElement.style.right = 'auto';
 
@@ -178,6 +178,7 @@ export class Car {
       folder.add(state, 'marquee', 0, 3, 0.01).name('marquee s').onChange(apply);
     }
 
+    gui.close();
     this.chaseGui = gui;
   }
 

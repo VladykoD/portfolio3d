@@ -2,16 +2,16 @@
 name: mountain-noise
 description: >-
   Builds synthwave mountain vertex heights on a Three.js PlaneGeometry with
-  ImprovedNoise and random spikes, then bakes z into Mountains.ts. Use when
+  ImprovedNoise and random spikes, then bakes z into src/components/Canvas/Mountains/data.ts. Use when
   regenerating portfolio mountains, setNoise, or the mountain silhouette.
 disable-model-invocation: true
 ---
 
 # Высоты гор
 
-Рантайм горы не строит. `MOUNTAIN_Z` в `src/components/Canvas/Mountains.ts` — один прогон функции ниже. Сетка: `PlaneGeometry(6, 16, 8, 16)`, 153 вершины. `uvShift = (1, 1)`, `amplitude = 1`. Пики берёт `Math.random()`: каждый прогон даёт другой силуэт.
+Рантайм горы не строит. `MOUNTAIN_Z` в `src/components/Canvas/Mountains/data.ts` — один прогон функции ниже. Сетка: `PlaneGeometry(MOUNTAIN_WIDTH, 16, MOUNTAIN_X_SEGMENTS, 16)`. `MOUNTAIN_X_SEGMENTS = round(MOUNTAIN_WIDTH * 8 / 10)`, сейчас 24, вершин 425. `uvShift = (1, 1)`, `amplitude = 1`. Пики берёт `Math.random()`: каждый прогон даёт другой силуэт.
 
-Новый силуэт: вызови `setNoise` один раз, прочитай `position.z`, замени массив в `MOUNTAIN_Z`. В конструктор `TerrainPlane` функцию не возвращай.
+Новый силуэт: вызови `setNoise` один раз, прочитай `position.z`, замени массив в `MOUNTAIN_Z`. В конструктор `Mountains` функцию не возвращай.
 
 ```ts
 import { BufferAttribute, BufferGeometry, Vector2 } from 'three';

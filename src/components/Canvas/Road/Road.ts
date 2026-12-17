@@ -12,8 +12,8 @@ import {
   Vector3,
 } from 'three';
 import { TextureLoad } from '@/components/Canvas/TextureLoad';
-import { tunnelAxis, tunnelLength } from '@/components/Canvas/Tunnel';
-import { FORE_INNER } from '@/components/Canvas/Mountains';
+import { tunnelAxis, tunnelLength } from '@/components/Canvas/RoadMarkings/RoadMarkings';
+import { FORE_INNER } from '@/components/Canvas/Mountains/data';
 import { BLUE, YELLOW } from '@/assets/helpers/variables';
 
 const STRIPE_Y = -1.92;
@@ -118,7 +118,7 @@ class StripeCurve extends Curve<Vector3> {
   }
 }
 
-export class RoadPlane {
+export class Road {
   private mesh: Mesh | null = null;
   private group: Group = new Group();
   private texture: Texture | null = null;
