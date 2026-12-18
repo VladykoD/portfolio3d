@@ -1,10 +1,10 @@
 export const SUN_CONFIG = {
-  radius: 22,
+  radius: 17.6,
   position: [0, 4.2, -51.1] as const,
   discColors: {
-    top: '#ffe9a8',
-    mid: '#ff7a32',
-    bot: '#ff3b78',
+    top: '#dfdf6d',
+    mid: '#E59036',
+    bot: '#dfdf6d',
   },
   smokeColors: {
     hot: '#ff7aa6',
@@ -53,6 +53,9 @@ export const SUN_DISC_FRAGMENT_SHADER = /* glsl */ `
 
           float core = smoothstep(0.72, 0.0, length(vLocal) / uRadius);
           col = mix(col, uColorTop, core * smoothstep(0.25, 0.9, h) * 0.4);
+
+          // Полосы: emissive 3. Диск бледнее, поэтому множитель ниже, иначе центр уходит в белый.
+          col *= 2.4;
 
           gl_FragColor = vec4(col, 1.0);
         }

@@ -1,6 +1,10 @@
 import {
+  ACESFilmicToneMapping,
+  AmbientLight,
   DirectionalLight,
   Fog,
+  HemisphereLight,
+  Light,
   PerspectiveCamera,
   Scene,
   Texture,
@@ -19,25 +23,28 @@ import {
 import { Car } from '@/components/Canvas/Car/Car';
 import { Road } from '@/components/Canvas/Road/Road';
 import { NightSky } from '@/components/Canvas/NightSky/NightSky';
-import { Sun } from '@/components/Canvas/Sun/Sun';
+import { Sun } from '@/components/Canvas/NightSky/Sun/Sun';
 import { City } from '@/components/Canvas/City/City';
 import { CitySmoke } from '@/components/Canvas/City/CitySmoke';
 import { Mountains } from '@/components/Canvas/Mountains/Mountains';
-import { TextureLoad } from '@/components/Canvas/TextureLoad';
-import { LoadProgress } from '@/components/Canvas/LoadProgress';
+import { SkyBackdrop } from '@/components/Canvas/SkyBackdrop/SkyBackdrop';
+import { TextureLoad } from '@/components/Preloader/TextureLoad';
+import { LoadProgress } from '@/components/Preloader/LoadProgress';
 import {
+  AMBIENT_LIGHT,
   CAMERA_CONFIG,
   CLONE_CAR_COUNT,
   CLONE_VISIBLE_FROM_SLIDE,
   DEFAULT_VIEWPORT_SIZES,
   FOG_CONFIG,
+  HEMISPHERE_LIGHT,
   MAIN_LIGHTS,
   MAX_PIXEL_RATIO,
-  PRELOAD_IMAGES,
+  RENDERER_CONFIG,
   REVEAL_CONFIG,
   SLIDE_DURATION_MULTIPLIER,
 } from './config';
-import { mountHorizonDebug, mountLightDebug } from './debugGui';
+import { mountLightDebug, mountSceneDebug } from './debugGui';
 import { createPostProcessing } from './postProcessing';
 
 // @ts-ignore
@@ -95,15 +102,17 @@ export class CanvasHandler {
 
   private sun: Sun | null = null;
 
+  private skyBackdrop: SkyBackdrop | null = null;
+
   private citySmoke: CitySmoke | null = null;
 
-  private horizonGui: GUI | null = null;
+  private sceneGui: GUI | null = null;
 
   private mountains: Mountains | null = null;
 
   private city: City | null = null;
 
-  private lights: DirectionalLight[] = [];
+  private lights: Light[] = [];
 
   public constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -113,6 +122,8 @@ export class CanvasHandler {
     this.initProgressTracking();
 
     this.renderer = new WebGLRenderer({ canvas, alpha: true });
+    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = RENDERER_CONFIG.toneMappingExposure;
     this.scene = new Scene();
     this.camera = new PerspectiveCamera(
       CAMERA_CONFIG.fov,
@@ -137,14 +148,30 @@ export class CanvasHandler {
 
   private initProgressTracking() {
     LoadProgress.attach();
-    PRELOAD_IMAGES.forEach((src) => LoadProgress.trackImage(src));
     this.unsubscribeProgress = LoadProgress.subscribe((progress) => this.onProgress?.(progress));
   }
 
   private initLights() {
+    const hemiLight = new HemisphereLight(
+      HEMISPHERE_LIGHT.skyColor,
+      HEMISPHERE_LIGHT.groundColor,
+      HEMISPHERE_LIGHT.intensity,
+    );
+    hemiLight.name = HEMISPHERE_LIGHT.name;
+    hemiLight.visible = HEMISPHERE_LIGHT.visible;
+    this.scene.add(hemiLight);
+    this.lights.push(hemiLight);
+
+    const ambientLight = new AmbientLight(AMBIENT_LIGHT.color, AMBIENT_LIGHT.intensity);
+    ambientLight.name = AMBIENT_LIGHT.name;
+    ambientLight.visible = AMBIENT_LIGHT.visible;
+    this.scene.add(ambientLight);
+    this.lights.push(ambientLight);
+
     for (const lightConfig of MAIN_LIGHTS) {
       const light = new DirectionalLight(lightConfig.color, lightConfig.intensity);
       light.name = lightConfig.name;
+      light.visible = lightConfig.visible;
       const [x, y, z] = lightConfig.position;
       light.position.set(x, y, z);
       this.scene.add(light);
@@ -182,14 +209,15 @@ export class CanvasHandler {
       light.dispose();
     });
 
-    this.horizonGui?.destroy();
-    this.horizonGui = null;
+    this.sceneGui?.destroy();
+    this.sceneGui = null;
     this.scene.fog = null;
 
     this.car?.dispose();
     this.road?.dispose();
     this.nightSky?.dispose();
     this.sun?.dispose();
+    this.skyBackdrop?.dispose();
     this.citySmoke?.dispose();
     this.mountains?.dispose();
     this.city?.dispose();
@@ -205,6 +233,7 @@ export class CanvasHandler {
     this.road = new Road();
     this.nightSky = new NightSky();
     this.sun = new Sun();
+    this.skyBackdrop = new SkyBackdrop();
     this.citySmoke = new CitySmoke();
     this.mountains = new Mountains();
     this.city = new City();
@@ -213,21 +242,26 @@ export class CanvasHandler {
       this.road.getGroup(),
       this.nightSky.getGroup(),
       this.mountains.getGroup(),
+      this.skyBackdrop.getGroup(),
       this.sun.getGroup(),
       this.citySmoke.getGroup(),
       this.city.getGroup(),
     );
     this.scene.fog = new Fog(FOG_CONFIG.color, FOG_CONFIG.near, FOG_CONFIG.far);
-    this.horizonGui = mountHorizonDebug(this.scene, this.citySmoke);
+    this.sceneGui = this.mountDebug();
 
     await Promise.all([this.car.load(), TextureLoad.whenReady()]);
     if (this.disposed) return;
 
     this.mountLoadedCars();
-    this.car.mountDebug();
-    mountLightDebug(this.horizonGui, this.scene);
+    mountLightDebug(this.sceneGui, this.scene, this.car.getChases());
 
-    const pipeline = createPostProcessing(this.renderer, this.scene, this.camera, this.reducedMotion);
+    const pipeline = createPostProcessing(
+      this.renderer,
+      this.scene,
+      this.camera,
+      this.reducedMotion,
+    );
     this.effectComposer = pipeline.effectComposer;
     this.renderPass = pipeline.renderPass;
     this.revealPass = pipeline.revealPass;
@@ -341,6 +375,26 @@ export class CanvasHandler {
     );
   }
 
+  private mountDebug(): GUI | null {
+    const gui = mountSceneDebug({
+      camera: this.camera,
+      getSlideIndex: () => this.currentSlideIndex,
+      goToSlide: (slideIndex) => this.updateSlide(slideIndex),
+      getVector: () => this.car?.getMesh('car') ?? null,
+      getPrecinct: () => this.car?.getMesh('police') ?? null,
+      getClones: () => this.car?.getPoliceClones() ?? [],
+      getDrones: () => this.nightSky?.getSlidePlacements() ?? [],
+    });
+    if (gui) {
+      this.nightSky?.mountDebug(gui, () => this.currentSlideIndex);
+      this.skyBackdrop?.mountDebug(gui);
+      if (this.scene.fog instanceof Fog) {
+        this.citySmoke?.mountDebug(gui, this.scene.fog);
+      }
+    }
+    return gui;
+  }
+
   public updateSlide(slideIndex: number) {
     if (!this.ready) {
       this.pendingSlide = slideIndex;
@@ -363,12 +417,11 @@ export class CanvasHandler {
     this.animateCamera(slideIndex, multiplier);
     this.car?.moveTo(slideIndex, multiplier);
     this.nightSky?.moveTo(slideIndex, multiplier);
-    this.citySmoke?.setSlide(slideIndex, multiplier);
   }
 
   private animateCamera(slideIndex: number, multiplier: number) {
     const [x, y, z, posDuration, posDelay, posEase] = cameraPosition[slideIndex];
-    const [rotY, rotDuration, rotDelay, rotEase] = cameraRotation[slideIndex];
+    const [rotX, rotY, rotDuration, rotDelay, rotEase] = cameraRotation[slideIndex];
 
     gsap.killTweensOf(this.camera.position);
     gsap.to(this.camera.position, {
@@ -386,6 +439,7 @@ export class CanvasHandler {
 
     gsap.killTweensOf(this.camera.rotation);
     gsap.to(this.camera.rotation, {
+      x: rotX,
       y: rotY,
       duration: rotDuration * multiplier,
       delay: rotDelay * multiplier,
@@ -396,9 +450,9 @@ export class CanvasHandler {
   private handleFrame(delta: number) {
     if (this.disposed || !this.effectComposer) return;
 
-    this.nightSky?.update(delta, this.camera, this.sizes[1]);
+    this.nightSky?.update(delta, this.camera, this.sizes[1], this.car?.getMesh('car') ?? null);
     this.sun?.update(delta, this.camera, this.sizes[1]);
-    this.citySmoke?.update(delta);
+    this.car?.update(delta);
     if (this.revealPass?.enabled) {
       this.revealTime += delta / 60;
       this.revealPass.uniforms['uTime'].value = this.revealTime;

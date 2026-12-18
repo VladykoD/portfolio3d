@@ -1,6 +1,5 @@
 import { Group, Light, Scene } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import GUI from 'lil-gui';
 import gsap from 'gsap';
 import {
   carPosition,
@@ -10,14 +9,15 @@ import {
   policePosition,
   policeRotation,
 } from '@/assets/helpers/positions';
-import { bindCar, CarChase } from './chase';
+import { bindCar, CarChase, CHASE_DEFAULTS } from './chase';
 import {
   CAR_GROUND_OFFSET_Y,
   CAR_MODEL_PATHS,
   CAR_MODEL_SCALE,
   CarModelTransform,
+  MARQUEE_PERIOD_SEC,
+  SIREN_CONFIG,
 } from './config';
-import { mountCarChaseDebug } from './debugGui';
 import { releaseCarRoots } from './disposeCar';
 
 export class Car {
@@ -37,7 +37,15 @@ export class Car {
 
   private chases: CarChase[] = [];
 
-  private chaseGui: GUI | null = null;
+  private marqueeProgress = 0;
+
+  private sirenTime = 0;
+
+  private sirenRed: number = CHASE_DEFAULTS.precinct.red;
+
+  private sirenBlue: number = CHASE_DEFAULTS.precinct.blue;
+
+  private chaseMotion = true;
 
   private disposed = false;
 
@@ -106,8 +114,8 @@ export class Car {
           const rig = new Group();
           gltf.scene.scale.set(config.scale.x, config.scale.y, config.scale.z);
           gltf.scene.position.y = CAR_GROUND_OFFSET_Y;
-          // Обе модели смотрят в −Z, старые углы ждут нос в другую сторону. Полиции ещё четверть оборота: её углы были под ось X.
-          gltf.scene.rotation.y = Math.PI + (modelType === 'police' ? Math.PI / 2 : 0);
+          // Обе модели смотрят в −Z. Поворот π + π/2 ставит нос под углы слайдов.
+          gltf.scene.rotation.y = Math.PI + Math.PI / 2;
           rig.add(gltf.scene);
           rig.position.set(config.position.x, config.position.y, config.position.z);
           rig.rotation.set(config.rotation.x, config.rotation.y, config.rotation.z);
@@ -125,21 +133,22 @@ export class Car {
     });
   }
 
+  public getPoliceClones(): readonly Group[] {
+    return this.policeClones;
+  }
+
   public getMesh(modelType: string = 'car'): Group | null {
     return this.models[modelType];
   }
 
-  public mountDebug() {
-    if (process.env.NODE_ENV === 'production' || this.chaseGui || this.disposed) return;
-    this.chaseGui = mountCarChaseDebug(this.chases);
+  public getChases(): readonly CarChase[] {
+    return this.chases;
   }
 
   public dispose() {
     if (this.disposed) return;
     this.disposed = true;
 
-    this.chaseGui?.destroy();
-    this.chaseGui = null;
     this.chases = [];
 
     const roots = [this.models.car, this.models.police, ...this.policeClones].filter(
@@ -149,6 +158,26 @@ export class Car {
     this.models.car = null;
     this.models.police = null;
     this.policeClones = [];
+  }
+
+  public update(delta: number) {
+    if (this.disposed || this.chases.length === 0 || !this.chaseMotion) return;
+
+    const dt = delta / 60;
+    this.marqueeProgress = (this.marqueeProgress + dt / MARQUEE_PERIOD_SEC) % 1;
+    this.sirenTime += dt;
+
+    const pulse = (phase: number) => 0.5 - 0.5 * Math.cos(Math.PI * 2 * (phase % 1));
+    this.sirenBlue = pulse(this.sirenTime / SIREN_CONFIG.periodSec + SIREN_CONFIG.blueStartPhase);
+    this.sirenRed =
+      this.sirenTime < SIREN_CONFIG.redDelaySec
+        ? 0
+        : pulse((this.sirenTime - SIREN_CONFIG.redDelaySec) / SIREN_CONFIG.periodSec);
+
+    for (const chase of this.chases) {
+      chase.scroll(this.marqueeProgress, 1);
+      chase.siren(this.sirenRed, this.sirenBlue, CHASE_DEFAULTS.precinct.flash);
+    }
   }
 
   public moveTo(slideIndex: number, multiplier: number) {
@@ -164,7 +193,12 @@ export class Car {
     multiplier: number,
   ) {
     const model = this.models[modelType];
-    if (!model || !this.isLoaded[modelType] || slideIndex < 0 || slideIndex >= positionArray.length) {
+    if (
+      !model ||
+      !this.isLoaded[modelType] ||
+      slideIndex < 0 ||
+      slideIndex >= positionArray.length
+    ) {
       return;
     }
 

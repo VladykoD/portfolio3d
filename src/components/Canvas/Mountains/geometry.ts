@@ -1,15 +1,15 @@
 import { BufferGeometry, Float32BufferAttribute, PlaneGeometry, Vector3 } from 'three';
-import { tunnelAxis, tunnelLength } from '@/components/Canvas/RoadMarkings/RoadMarkings';
+import { tunnelAxis, tunnelLength } from '@/components/Canvas/Road/RoadMarkings';
 
 export const MOUNTAIN_WIDTH = 8;
 export const MOUNTAIN_BAND_COUNT = 3;
-export const MOUNTAIN_BASE_X = 4.61;
+export const MOUNTAIN_BASE_X = 4.6;
 export const MOUNTAIN_GAP_X = 0.4;
 export const MOUNTAIN_Y = -2.0;
 export const MOUNTAIN_START_Z = 67.9;
 
 const GRID_COLS = 9;
-const TILE_LENGTH = 16;
+export const TILE_LENGTH = 16;
 
 export function sampleRidgeHeight(heights: number[], dist: number, col: number): number {
   const tile = (dist % TILE_LENGTH) / TILE_LENGTH;

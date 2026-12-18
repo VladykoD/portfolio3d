@@ -1,7 +1,8 @@
 import { FrontSide, Group, Mesh, MeshLambertMaterial } from 'three';
-import { TextureLoad } from '@/components/Canvas/TextureLoad';
+import { TextureLoad } from '@/components/Preloader/TextureLoad';
 import { BLUE } from '@/assets/helpers/variables';
 import { LEFT_FORE, MOUNTAIN_Z, RIGHT_FORE } from '@/components/Canvas/Mountains/data';
+import { addDistantSilhouette } from './distantSilhouette';
 import {
   createMountainGeometry,
   createMountainStripGeometry,
@@ -11,6 +12,7 @@ import {
   MOUNTAIN_START_Z,
   MOUNTAIN_WIDTH,
   MOUNTAIN_Y,
+  TILE_LENGTH,
 } from './geometry';
 
 export class Mountains {
@@ -31,6 +33,15 @@ export class Mountains {
       rightMountain.rotateX(-Math.PI / 2);
       rightMountain.position.set(offsetX, MOUNTAIN_Y, MOUNTAIN_START_Z);
 
+      const beforeZ = MOUNTAIN_START_Z + TILE_LENGTH;
+      const leftBefore = new Mesh(createMountainGeometry(MOUNTAIN_Z[0]), this.mountainMaterial());
+      leftBefore.rotateX(-Math.PI / 2);
+      leftBefore.position.set(-offsetX, MOUNTAIN_Y, beforeZ);
+
+      const rightBefore = new Mesh(createMountainGeometry(MOUNTAIN_Z[1]), this.mountainMaterial());
+      rightBefore.rotateX(-Math.PI / 2);
+      rightBefore.position.set(offsetX, MOUNTAIN_Y, beforeZ);
+
       const leftStrip = new Mesh(
         createMountainStripGeometry(MOUNTAIN_Z[0], -1, LEFT_FORE, band),
         this.mountainMaterial(),
@@ -40,8 +51,10 @@ export class Mountains {
         this.mountainMaterial(),
       );
 
-      this.group.add(leftMountain, rightMountain, leftStrip, rightStrip);
+      this.group.add(leftMountain, rightMountain, leftBefore, rightBefore, leftStrip, rightStrip);
     }
+
+    addDistantSilhouette(this.group);
   }
 
   private mountainMaterial() {

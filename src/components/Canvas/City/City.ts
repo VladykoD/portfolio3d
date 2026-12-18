@@ -1,5 +1,5 @@
 import { FrontSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
-import { TextureLoad } from '@/components/Canvas/TextureLoad';
+import { TextureLoad } from '@/components/Preloader/TextureLoad';
 
 export class City {
   private group: Group | null = null;

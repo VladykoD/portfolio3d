@@ -1,5 +1,8 @@
 export type LoaderPhase = 'loading' | 'revealing' | 'done';
 
+/** true только при NEXT_PUBLIC_DISABLE_PRELOADER=true; иначе прелоадер как обычно. */
+export const isPreloaderDisabled = process.env.NEXT_PUBLIC_DISABLE_PRELOADER === 'true';
+
 export const PRELOADER_CONFIG = {
   /** Короткая пауза на заполненной полосе перед раскрытием (мс). */
   loadedBeatMs: 180,

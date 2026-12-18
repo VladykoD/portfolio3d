@@ -11,12 +11,12 @@ export const REVEAL_DEFAULTS = {
 
 export const REVEAL_PALETTE = {
   bg: 0x01010e,
-  core: 0xeafcff,
+  core: 0xedf2ff,
   yellow: 0xe59036,
   pink: 0xde527f,
   blue: 0x566dca,
   blueLight: 0x7b99ef,
-  purple: 0x471f53,
+  purple: 0x391f53,
 } as const;
 
 export const REVEAL_VERTEX_SHADER = /* glsl */ `

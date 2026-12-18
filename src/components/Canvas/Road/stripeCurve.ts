@@ -1,5 +1,5 @@
 import { Curve, Vector3 } from 'three';
-import { tunnelAxis, tunnelLength } from '@/components/Canvas/RoadMarkings/RoadMarkings';
+import { tunnelAxis, tunnelLength } from '@/components/Canvas/Road/RoadMarkings';
 import { FORE_INNER } from '@/components/Canvas/Mountains/data';
 
 export const STRIPE_CONFIG = {
@@ -8,7 +8,7 @@ export const STRIPE_CONFIG = {
   radius: 0.04,
   startZ: 82.7,
   aheadExtension: 2.4,
-  tubularSegments: 240,
+  tubularSegments: 340,
   radialSegments: 4,
 } as const;
 

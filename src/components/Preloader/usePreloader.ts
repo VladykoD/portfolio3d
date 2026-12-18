@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import type { CanvasHandler } from '@/components/Canvas/CanvasHandler';
-import { LoaderPhase, PRELOADER_CONFIG } from './data';
+import { isPreloaderDisabled, LoaderPhase, PRELOADER_CONFIG } from './data';
 
 export function usePreloader(activeSlide: number) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -11,7 +11,7 @@ export function usePreloader(activeSlide: number) {
 
   const handlerRef = useRef<CanvasHandler | null>(null);
   const slideRef = useRef(activeSlide);
-  const [phase, setPhase] = useState<LoaderPhase>('loading');
+  const [phase, setPhase] = useState<LoaderPhase>(isPreloaderDisabled ? 'done' : 'loading');
 
   slideRef.current = activeSlide;
 
@@ -73,7 +73,7 @@ export function usePreloader(activeSlide: number) {
 
       raf = requestAnimationFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
+    if (!isPreloaderDisabled) raf = requestAnimationFrame(tick);
 
     void import('@/components/Canvas/CanvasHandler').then(({ CanvasHandler: Handler }) => {
       if (cancelled) return;
@@ -83,6 +83,7 @@ export function usePreloader(activeSlide: number) {
         () => {
           ready = true;
           target = 1;
+          if (isPreloaderDisabled) setPhase('done');
         },
         (progress) => {
           const cap = ready ? 1 : PRELOADER_CONFIG.preReadyMaxProgress;

@@ -3,38 +3,54 @@ import {
   Group,
   Material,
   Mesh,
-  // MeshLambertMaterial,
+  MeshLambertMaterial,
+  Object3D,
   PerspectiveCamera,
-  // SphereGeometry,
+  SphereGeometry,
   Vector3,
 } from 'three';
-// import { TextureLoad } from '@/components/Canvas/TextureLoad';
+import { TextureLoad } from '@/components/Preloader/TextureLoad';
 import { HandlePositionType, moonPosition } from '@/assets/helpers/positions';
 import gsap from 'gsap';
+import GUI from 'lil-gui';
+import {
+  DRONE_BODY_TINT,
+  DRONE_MOTION,
+  DronePlacement,
+  MAIN_DRONE_SLIDES,
+  MIRROR_DRONE_SLIDES,
+} from './drone/droneConfig';
+import { mountDroneDebug } from './drone/droneDebug';
+import { DroneSpotlight } from './drone/DroneSpotlight';
 
-const BOB_PX = 15;
-const BOB_PERIOD = 8;
-const BOB_DELAY = 1.35;
-const LENS_PAD_PX = 2;
+interface Drone {
+  label: string;
+  slides: DronePlacement[];
+  mesh: Mesh;
+  lens: Mesh;
+  baseY: number;
+  spotlight: DroneSpotlight;
+}
 
 export class NightSky {
   private group: Group | null = null;
 
-  private readonly meshes: Mesh[] = [];
-
-  private readonly baseY: number[] = [];
+  private readonly drones: Drone[] = [];
 
   private time = 0;
 
-  private readonly lenses: Mesh[] = [];
-
   private readonly world = new Vector3();
+
+  private readonly carPoint = new Vector3();
+
+  private readonly droneScale = new Vector3();
+
+  private slideIndex = 0;
 
   constructor() {
     this.group = new Group();
 
-    /*
-    const geometrySun = new SphereGeometry(1, 32, 32);
+    const bodyGeometry = new SphereGeometry(1, 32, 32);
 
     const bodyTexture = TextureLoad.loadTexture('/img/robot-background.webp');
     const lensTexture = TextureLoad.loadTexture('/img/robot-lens.webp');
@@ -43,11 +59,37 @@ export class NightSky {
 
     const bodyMaterial = new MeshLambertMaterial({
       map: bodyTexture,
+      color: DRONE_BODY_TINT,
     });
     const lensMaterial = new MeshLambertMaterial({
       map: lensTexture,
       transparent: true,
     });
+    const lensGeometry = this.createLensGeometry();
+
+    this.group.position.set(0, 0, -50);
+
+    this.drones.push(
+      this.placeDrone(
+        'зеркальный',
+        MIRROR_DRONE_SLIDES,
+        bodyGeometry,
+        bodyMaterial,
+        lensGeometry,
+        lensMaterial,
+      ),
+      this.placeDrone(
+        'главный',
+        MAIN_DRONE_SLIDES,
+        bodyGeometry,
+        bodyMaterial,
+        lensGeometry,
+        lensMaterial,
+      ),
+    );
+  }
+
+  private createLensGeometry() {
     const lensAngle = Math.asin(0.5 * 1.3);
     const lensGeometry = new SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, lensAngle);
     const lensPos = lensGeometry.attributes.position;
@@ -57,48 +99,139 @@ export class NightSky {
       lensUv.setXY(i, 0.5 + lensPos.getX(i) / lensRim, 0.5 + lensPos.getZ(i) / lensRim);
     }
     lensUv.needsUpdate = true;
+    return lensGeometry;
+  }
 
-    this.group.position.set(0, 0, -50);
+  private placeDrone(
+    label: string,
+    slides: DronePlacement[],
+    bodyGeometry: SphereGeometry,
+    bodyMaterial: MeshLambertMaterial,
+    lensGeometry: SphereGeometry,
+    lensMaterial: MeshLambertMaterial,
+  ): Drone {
+    const placement = slides[0];
+    const mesh = new Mesh(bodyGeometry, bodyMaterial);
+    const lens = new Mesh(lensGeometry, lensMaterial);
+    lens.renderOrder = 1;
+    // Шапка линзы построена на +Y. Камера смотрит на +Z, без поворота линза на дальней стороне.
+    lens.rotation.set(Math.PI / 2, Math.PI, 0);
+    mesh.add(lens);
+    mesh.position.set(placement.x, placement.y, placement.z);
+    mesh.scale.setScalar(placement.scale);
+    this.group!.add(mesh);
 
-    const place = (x: number, y: number, scale: number) => {
-      const mesh = new Mesh(geometrySun, bodyMaterial);
-      const lens = new Mesh(lensGeometry, lensMaterial);
-      lens.renderOrder = 1;
-      mesh.add(lens);
-      mesh.position.set(x, y, 113);
-      mesh.scale.setScalar(scale);
-      this.group!.add(mesh);
-      this.lenses.push(lens);
-      this.meshes.push(mesh);
-      this.baseY.push(y);
+    return {
+      label,
+      slides,
+      mesh,
+      lens,
+      baseY: placement.y,
+      spotlight: new DroneSpotlight(this.group!),
     };
+  }
 
-    place(-6, 4, 1);
-    place(6, 4, 1.4);
-    place(2, 2, 0.5);
-    */
+  public mountDebug(gui: GUI | null, getSlideIndex: () => number) {
+    if (!gui) return;
+    mountDroneDebug(gui, this.drones, getSlideIndex, () => {
+      this.slideIndex = getSlideIndex();
+      this.applySlidePlacements(false, 1);
+    });
+  }
+
+  public getSlidePlacements() {
+    return this.drones.map((drone) => ({
+      label: drone.label,
+      slides: drone.slides,
+    }));
   }
 
   public moveTo(slideIndex: number, multiplier: number) {
+    this.slideIndex = slideIndex;
     this.moveModel(slideIndex, moonPosition, multiplier);
+    this.applySlidePlacements(true, multiplier);
   }
 
-  public update(delta: number, camera: PerspectiveCamera, viewHeight: number) {
+  private applySlidePlacements(animate: boolean, multiplier: number) {
+    const moon = moonPosition[this.slideIndex];
+    const duration = animate && moon ? moon[3] * multiplier : 0;
+    const delay = animate && moon ? moon[4] * multiplier : 0;
+    const ease = moon?.[5] ?? 'linear';
+
+    this.drones.forEach((drone) => {
+      const placement = drone.slides[this.slideIndex];
+      if (!placement) return;
+
+      gsap.killTweensOf(drone.mesh.position);
+      gsap.killTweensOf(drone);
+
+      if (!animate) {
+        drone.mesh.position.x = placement.x;
+        drone.mesh.position.z = placement.z;
+        drone.baseY = placement.y;
+        drone.mesh.position.y = placement.y;
+        drone.mesh.scale.setScalar(placement.scale);
+        return;
+      }
+
+      gsap.to(drone.mesh.position, {
+        x: placement.x,
+        z: placement.z,
+        duration,
+        delay,
+        ease,
+      });
+      gsap.to(drone, {
+        baseY: placement.y,
+        duration,
+        delay,
+        ease,
+      });
+      drone.mesh.scale.setScalar(placement.scale);
+    });
+  }
+
+  public update(
+    delta: number,
+    camera: PerspectiveCamera,
+    viewHeight: number,
+    car: Object3D | null,
+  ) {
     if (!this.group || viewHeight <= 0) return;
 
     this.time += (delta * 16.666) / 1000;
     const halfFov = (camera.fov * Math.PI) / 360;
+    car?.getWorldPosition(this.carPoint);
 
-    this.meshes.forEach((mesh, i) => {
+    this.drones.forEach((drone, i) => {
+      const { mesh } = drone;
       mesh.getWorldPosition(this.world);
       const dist = Math.max(camera.position.distanceTo(this.world), 0.001);
-      const amp = (BOB_PX / viewHeight) * 2 * Math.tan(halfFov) * dist;
-      const local = this.time - i * BOB_DELAY;
-      const wave = local > 0 ? Math.sin((local / BOB_PERIOD) * Math.PI * 2) : 0;
-      mesh.position.y = this.baseY[i] + wave * amp;
+      const amp = (DRONE_MOTION.bobPx / viewHeight) * 2 * Math.tan(halfFov) * dist;
+      const local = this.time - i * DRONE_MOTION.bobDelay;
+      const wave = local > 0 ? Math.sin((local / DRONE_MOTION.bobPeriod) * Math.PI * 2) : 0;
+      mesh.position.y = drone.baseY + wave * amp;
 
-      const px = ((LENS_PAD_PX / viewHeight) * 2 * Math.tan(halfFov) * dist) / mesh.scale.x;
-      this.lenses[i].scale.setScalar(1 + px);
+      const px =
+        ((DRONE_MOTION.lensPadPx / viewHeight) * 2 * Math.tan(halfFov) * dist) / mesh.scale.x;
+      drone.lens.scale.setScalar(1 + px);
+      if (car) mesh.lookAt(this.carPoint);
+    });
+
+    this.updateSpotlight(car);
+  }
+
+  private updateSpotlight(car: Object3D | null) {
+    this.drones.forEach((drone) => {
+      if (!car) {
+        drone.spotlight.setVisible(false);
+        return;
+      }
+
+      drone.spotlight.setVisible(true);
+      drone.mesh.getWorldPosition(this.world);
+      drone.mesh.getWorldScale(this.droneScale);
+      drone.spotlight.update(this.world, this.droneScale.x, this.carPoint);
     });
   }
 
@@ -124,6 +257,11 @@ export class NightSky {
     if (!this.group) return;
 
     gsap.killTweensOf(this.group.position);
+    this.drones.forEach((drone) => {
+      gsap.killTweensOf(drone.mesh.position);
+      gsap.killTweensOf(drone);
+      drone.spotlight.dispose();
+    });
 
     const geometries = new Set<BufferGeometry>();
     const materials = new Set<Material>();

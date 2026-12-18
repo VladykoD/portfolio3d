@@ -8,12 +8,9 @@ export const SMOKE_VERTEX_SHADER = /* glsl */ `
       `;
 
 export const SMOKE_FRAGMENT_SHADER = /* glsl */ `
-        uniform float uTime;
-        uniform float uCover;
         uniform float uDensity;
         uniform float uWisp;
         uniform float uFade;
-        uniform float uSpeed;
         uniform float uScale;
         uniform vec3 uDeep;
         uniform vec3 uSky;
@@ -48,13 +45,11 @@ export const SMOKE_FRAGMENT_SHADER = /* glsl */ `
 
         void main() {
           vec2 p = vec2(vUv.x * uScale, vUv.y * 1.6);
-          p.x += uTime * uSpeed;
-          p.y -= uTime * uSpeed;
           float smoke = fbm(p);
 
           float rise = 1.0 - smoothstep(0.05, uFade, vUv.y);
           float side = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
-          float alpha = rise * side * (uDensity + uWisp * smoothstep(0.35, 0.8, smoke)) * uCover;
+          float alpha = rise * side * (uDensity + uWisp * smoothstep(0.35, 0.8, smoke));
 
           vec3 col = mix(uDeep, uSky, smoothstep(0.0, uFade, vUv.y));
           gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));

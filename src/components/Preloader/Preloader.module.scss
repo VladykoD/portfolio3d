@@ -32,7 +32,7 @@
   }
 
   &::before {
-    color: var(--pink);
+    color: var(--yellow);
     animation: loader-text-glitch-a 2.6s steps(1, end) infinite;
   }
 
@@ -103,11 +103,11 @@
   30% { opacity: 0.82; }
   31% { opacity: 1; }
   63% {
-    filter: drop-shadow(3px 0 0 var(--pink)) drop-shadow(-3px 0 0 var(--blue-light));
+    filter: drop-shadow(3px 0 0 var(--yellow)) drop-shadow(-3px 0 0 var(--blue-light));
     box-shadow:
       0 0 8px var(--yellow),
       0 0 18px color-mix(in srgb, var(--yellow) 90%, transparent),
-      0 0 32px color-mix(in srgb, var(--pink) 55%, transparent);
+      0 0 32px color-mix(in srgb, var(--yellow) 55%, transparent);
   }
   65% { filter: none; }
   66% {

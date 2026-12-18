@@ -1,5 +1,7 @@
 import { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { POSTPROCESSING_CONFIG } from './config';
+import { RadialRGBShiftShader } from './RadialRGBShiftShader';
+import { isPreloaderDisabled } from '@/components/Preloader/data';
 import { RevealShader } from '@/components/Preloader/RevealShader';
 
 // @ts-ignore
@@ -10,8 +12,6 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass';
 // @ts-ignore
 import { GammaCorrectionShader } from 'three/examples/jsm/shaders/GammaCorrectionShader';
-// @ts-ignore
-import { RGBShiftShader } from 'three/examples/jsm/shaders/RGBShiftShader';
 // @ts-ignore
 import { FilmPass } from 'three/examples/jsm/postprocessing/FilmPass';
 // @ts-ignore
@@ -39,8 +39,11 @@ export function createPostProcessing(
   bloomPass.threshold = POSTPROCESSING_CONFIG.bloom.threshold;
   effectComposer.addPass(bloomPass);
 
-  const rgbShiftPass = new ShaderPass(RGBShiftShader);
-  rgbShiftPass.uniforms['amount'].value = POSTPROCESSING_CONFIG.rgbShiftAmount;
+  const { amount, innerRadius, outerRadius } = POSTPROCESSING_CONFIG.radialRgbShift;
+  const rgbShiftPass = new ShaderPass(RadialRGBShiftShader);
+  rgbShiftPass.uniforms['uAmount'].value = amount;
+  rgbShiftPass.uniforms['uInnerRadius'].value = innerRadius;
+  rgbShiftPass.uniforms['uOuterRadius'].value = outerRadius;
   effectComposer.addPass(rgbShiftPass);
 
   const { noiseIntensity, scanlinesIntensity, scanlinesCount, grayscale } =
@@ -54,7 +57,7 @@ export function createPostProcessing(
   const revealPass = new ShaderPass(RevealShader);
   effectComposer.addPass(revealPass);
 
-  if (reducedMotion) revealPass.enabled = false;
+  if (reducedMotion || isPreloaderDisabled) revealPass.enabled = false;
 
   return { effectComposer, renderPass, revealPass };
 }

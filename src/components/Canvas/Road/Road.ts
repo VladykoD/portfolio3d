@@ -9,7 +9,7 @@ import {
   Texture,
   TubeGeometry,
 } from 'three';
-import { TextureLoad } from '@/components/Canvas/TextureLoad';
+import { TextureLoad } from '@/components/Preloader/TextureLoad';
 import { BLUE, YELLOW } from '@/assets/helpers/variables';
 import { STRIPE_CONFIG, StripeCurve } from './stripeCurve';
 
@@ -67,7 +67,7 @@ export class Road {
       color: YELLOW,
       side: FrontSide,
       emissive: YELLOW,
-      emissiveIntensity: 0.5,
+      emissiveIntensity: 3,
     });
 
     this.group.add(this.createStripe(-1, material), this.createStripe(1, material));

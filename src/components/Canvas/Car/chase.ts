@@ -1,4 +1,20 @@
 import { Light, Material, Mesh, Object3D, Texture } from 'three';
+import { MARQUEE_PERIOD_SEC } from './config';
+
+export const CHASE_DEFAULTS = {
+  vector: {
+    on: true,
+    candela: 12,
+  },
+  precinct: {
+    on: true,
+    candela: 30,
+    red: 0,
+    blue: 0.5,
+    flash: 5,
+    marquee: 0,
+  },
+} as const;
 
 type GlowMaterial = Material & {
   emissiveIntensity: number;
@@ -42,8 +58,13 @@ export function bindCar(scene: Object3D): CarChase {
   });
 
   const beams = [lights.BeamL, lights.BeamR].filter((beam): beam is Beam => beam !== undefined);
+  if (lights.FlashRed) lights.FlashRed.visible = false;
+  if (lights.FlashBlue) lights.FlashBlue.visible = false;
 
-  function headlights(on = true, candela = 22) {
+  const headlightDefaults =
+    root.name === 'Precinct' ? CHASE_DEFAULTS.precinct : CHASE_DEFAULTS.vector;
+
+  function headlights(on = headlightDefaults.on, candela: number = headlightDefaults.candela) {
     if (materials.Head) materials.Head.emissiveIntensity = on ? 6 : 0;
     for (const beam of beams) beam.intensity = on ? candela : 0;
   }
@@ -55,12 +76,12 @@ export function bindCar(scene: Object3D): CarChase {
     }
   }
 
-  function scroll(seconds: number, period = 3) {
+  function scroll(seconds: number, period: number = MARQUEE_PERIOD_SEC) {
     const map = materials.Marquee?.emissiveMap;
     if (map) map.offset.x = (seconds / period) % 1;
   }
 
-  function siren(red: number, blue: number, candela = 1.2) {
+  function siren(red: number, blue: number, candela: number = CHASE_DEFAULTS.precinct.flash) {
     if (!materials.Red || !materials.Blue || !lights.FlashRed || !lights.FlashBlue) return;
     materials.Red.emissiveIntensity = 7 * red;
     materials.Blue.emissiveIntensity = 7 * blue;
@@ -69,8 +90,8 @@ export function bindCar(scene: Object3D): CarChase {
   }
 
   headlights();
-  siren(1, 1);
-  scroll(0);
+  siren(CHASE_DEFAULTS.precinct.red, CHASE_DEFAULTS.precinct.blue, CHASE_DEFAULTS.precinct.flash);
+  scroll(CHASE_DEFAULTS.precinct.marquee);
 
   return { root, headlights, roll, scroll, siren };
 }

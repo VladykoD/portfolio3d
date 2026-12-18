@@ -27,7 +27,6 @@ export function mountSmokeDebug(
   folder.add(tune, 'density', 0, 1, 0.01).name('плотность').onChange(onApply);
   folder.add(tune, 'wisp', 0, 1, 0.01).name('клубы').onChange(onApply);
   folder.add(tune, 'fade', 0.15, 1, 0.01).name('высота края').onChange(onApply);
-  folder.add(tune, 'speed', 0, 0.3, 0.005).name('скорость').onChange(onApply);
   folder.add(tune, 'scale', 0.5, 12, 0.1).name('масштаб шума').onChange(onApply);
   folder
     .addColor(fogColor, 'color')
