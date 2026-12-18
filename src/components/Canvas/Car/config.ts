@@ -22,7 +22,7 @@ export const SIREN_CONFIG = {
 
 export const CAR_MODEL_PATHS: Record<CarModelKey, string> = {
   car: '/models/main_car.glb',
-  police: '/models/police_car.glb',
+  police: '/models/police_car_recolored_v2.glb',
 };
 
 export const CAR_TEXTURE_KEYS = [
