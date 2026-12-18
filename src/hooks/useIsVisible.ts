@@ -6,29 +6,31 @@ export function useIsVisible(
   rootMargin = '0%',
 ) {
   const [active, setActive] = useState(false);
+
   useEffect(() => {
     if (typeof window === 'undefined' || !ref.current) {
       return;
     }
-    const elem = ref.current;
+
+    const element = ref.current;
     const observer = new IntersectionObserver(
-      (items) => {
-        for (const entry of items) {
-          if (entry.target === elem) {
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.target === element) {
             setActive(entry.isIntersecting);
           }
         }
       },
       { threshold, rootMargin },
     );
-    observer.observe(elem);
+    observer.observe(element);
 
     return () => {
-      observer.unobserve(elem);
+      observer.unobserve(element);
       observer.disconnect();
       setActive(false);
     };
-  }, [ref, threshold]);
+  }, [ref, threshold, rootMargin]);
 
   return active;
 }

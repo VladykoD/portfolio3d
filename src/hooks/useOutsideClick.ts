@@ -1,5 +1,9 @@
 import { MutableRefObject, useEffect } from 'react';
 
+function matchesAnySelector(target: HTMLElement, selectors?: readonly string[]): boolean {
+  return Boolean(selectors?.some((selector) => Boolean(target.closest(selector))));
+}
+
 export const useOutsideClick = <T>(
   ref: MutableRefObject<T>,
   handler: ((e?: MouseEvent | TouchEvent) => void) | undefined,
@@ -15,35 +19,27 @@ export const useOutsideClick = <T>(
 
     const refs = Array.isArray(ref) ? [...ref] : [ref];
     const listener = (event: MouseEvent | TouchEvent) => {
-      // Проверяем, является ли event.target элементом DOM
-      const targetElement = event.target as HTMLElement;
-
+      const targetElement = event.target;
       if (!(targetElement instanceof HTMLElement)) {
         return;
       }
 
-      const hasExclude = exclude && exclude.some((c) => !!(event.target as HTMLElement).closest(c));
+      const isExcluded = matchesAnySelector(targetElement, exclude);
+      const isInsideAnyRef = refs.reduce((acc, item) => {
+        const containsTarget = !item.current || item.current.contains(targetElement);
+        return isExcluded ? false : acc || containsTarget;
+      }, false);
 
-      if (
-        refs.reduce((acc, item) => {
-          acc = acc || !item.current || item.current.contains(event.target);
-          if (hasExclude) {
-            acc = false;
-          }
-
-          return acc;
-        }, false)
-      ) {
+      if (isInsideAnyRef) {
         return;
       }
 
-      if (safe && safe.some((c) => !!(event.target as HTMLElement).closest(c))) {
+      if (matchesAnySelector(targetElement, safe)) {
         return;
       }
 
       if (mounted) {
-        // eslint-disable-next-line
-        handler && handler(event);
+        handler(event);
       }
     };
 
@@ -52,11 +48,8 @@ export const useOutsideClick = <T>(
 
     return () => {
       mounted = false;
-
       document.removeEventListener('mouseup', listener);
       document.removeEventListener('touchend', listener);
     };
-
-    // eslint-disable-next-line
-  }, [ref, handler]); // ref, handler, exclude, safe
+  }, [ref, handler]);
 };

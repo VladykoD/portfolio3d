@@ -1,12 +1,12 @@
 import { useCallback, useEffect } from 'react';
 
-export const useEscape = (condition: boolean, callback: () => void) => {
-  const listener = useCallback(
-    (e: KeyboardEvent) => {
-      // @ts-ignore
-      const keyCode = 'which' in e ? e.which : e.keyCode;
+const ESCAPE_KEY = 'Escape';
+const ESCAPE_KEY_CODE = 27;
 
-      if (e.key === 'Escape' || keyCode === 27) {
+export const useEscape = (condition: boolean, callback: () => void) => {
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent) => {
+      if (event.key === ESCAPE_KEY || event.keyCode === ESCAPE_KEY_CODE) {
         callback();
       }
     },
@@ -14,14 +14,11 @@ export const useEscape = (condition: boolean, callback: () => void) => {
   );
 
   useEffect(() => {
-    document.removeEventListener('keydown', listener);
+    if (!condition) return;
 
-    if (condition) {
-      document.addEventListener('keydown', listener);
-    } else {
-      document.removeEventListener('keydown', listener);
-    }
-
-    return () => document.removeEventListener('keydown', listener);
-  }, [condition, listener]);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [condition, handleKeyDown]);
 };

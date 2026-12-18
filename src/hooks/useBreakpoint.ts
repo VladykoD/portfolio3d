@@ -8,36 +8,34 @@ export enum Breakpoint {
   DesktopLarge,
 }
 
+const BREAKPOINT_MAX_WIDTH = {
+  mobile: 375,
+  tabletSmall: 640,
+  tablet: 961,
+  desktop: 1400,
+} as const;
+
+function resolveBreakpoint(width: number): Breakpoint {
+  if (width <= BREAKPOINT_MAX_WIDTH.mobile) return Breakpoint.Mobile;
+  if (width <= BREAKPOINT_MAX_WIDTH.tabletSmall) return Breakpoint.TabletSmall;
+  if (width <= BREAKPOINT_MAX_WIDTH.tablet) return Breakpoint.Tablet;
+  if (width <= BREAKPOINT_MAX_WIDTH.desktop) return Breakpoint.Desktop;
+  return Breakpoint.DesktopLarge;
+}
+
 export function useBreakpoint() {
   const [breakpoint, setBreakpoint] = useState<Breakpoint>(Breakpoint.Mobile);
 
   useEffect(() => {
-    const calculateBreakpoint = (width: number) => {
-      if (width <= 375) {
-        return Breakpoint.Mobile;
-      }
-      if (width <= 640) {
-        return Breakpoint.TabletSmall;
-      }
-      if (width <= 961) {
-        return Breakpoint.Tablet;
-      }
-      if (width <= 1400) {
-        return Breakpoint.Desktop;
-      }
-
-      return Breakpoint.DesktopLarge;
+    const handleResize = () => {
+      setBreakpoint(resolveBreakpoint(window.innerWidth));
     };
 
-    const handler = () => {
-      setBreakpoint(calculateBreakpoint(window.innerWidth));
-    };
-
-    handler();
-    window.addEventListener('resize', handler);
+    handleResize();
+    window.addEventListener('resize', handleResize);
 
     return () => {
-      window.removeEventListener('resize', handler);
+      window.removeEventListener('resize', handleResize);
     };
   }, []);
 

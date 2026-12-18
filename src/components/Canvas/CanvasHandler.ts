@@ -1,7 +1,6 @@
 import {
   DirectionalLight,
   Fog,
-  Light,
   PerspectiveCamera,
   Scene,
   Texture,
@@ -9,9 +8,14 @@ import {
   WebGLRenderer,
 } from 'three';
 import GUI from 'lil-gui';
-import { PURPLE } from '@/assets/helpers/variables';
+import gsap from 'gsap';
 import { FrameHandler } from '@/assets/helpers/FrameHandler';
-
+import {
+  cameraPosition,
+  cameraRotation,
+  cloneCarPositions,
+  cloneCarRotations,
+} from '@/assets/helpers/positions';
 import { Car } from '@/components/Canvas/Car/Car';
 import { Road } from '@/components/Canvas/Road/Road';
 import { NightSky } from '@/components/Canvas/NightSky/NightSky';
@@ -21,14 +25,20 @@ import { CitySmoke } from '@/components/Canvas/City/CitySmoke';
 import { Mountains } from '@/components/Canvas/Mountains/Mountains';
 import { TextureLoad } from '@/components/Canvas/TextureLoad';
 import { LoadProgress } from '@/components/Canvas/LoadProgress';
-import { RevealShader } from '@/components/Canvas/RevealShader';
-import gsap from 'gsap';
 import {
-  cameraPosition,
-  cameraRotation,
-  cloneCarPositions,
-  cloneCarRotations,
-} from '@/assets/helpers/positions';
+  CAMERA_CONFIG,
+  CLONE_CAR_COUNT,
+  CLONE_VISIBLE_FROM_SLIDE,
+  DEFAULT_VIEWPORT_SIZES,
+  FOG_CONFIG,
+  MAIN_LIGHTS,
+  MAX_PIXEL_RATIO,
+  PRELOAD_IMAGES,
+  REVEAL_CONFIG,
+  SLIDE_DURATION_MULTIPLIER,
+} from './config';
+import { mountHorizonDebug, mountLightDebug } from './debugGui';
+import { createPostProcessing } from './postProcessing';
 
 // @ts-ignore
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer';
@@ -36,14 +46,6 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass';
 // @ts-ignore
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass';
-// @ts-ignore
-import { GammaCorrectionShader } from 'three/examples/jsm/shaders/GammaCorrectionShader';
-// @ts-ignore
-import { RGBShiftShader } from 'three/examples/jsm/shaders/RGBShiftShader';
-// @ts-ignore
-import { FilmPass } from 'three/examples/jsm/postprocessing/FilmPass';
-// @ts-ignore
-import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass';
 
 export class CanvasHandler {
   private readonly renderer: WebGLRenderer;
@@ -58,7 +60,9 @@ export class CanvasHandler {
 
   private readonly onVisibility: () => void;
 
-  private currentSlideIndex: number = 0;
+  private unsubscribeProgress: (() => void) | null = null;
+
+  private currentSlideIndex = 0;
 
   private pendingSlide: number | null = null;
 
@@ -77,7 +81,7 @@ export class CanvasHandler {
   private readonly reducedMotion =
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  public sizes: number[] = [1440, 800];
+  public sizes: number[] = [...DEFAULT_VIEWPORT_SIZES];
 
   public effectComposer: EffectComposer | null = null;
 
@@ -106,46 +110,53 @@ export class CanvasHandler {
     private readonly onReady?: () => void,
     private readonly onProgress?: (progress: number) => void,
   ) {
-    LoadProgress.attach();
-    LoadProgress.trackImage('/img/stars3.svg');
-    LoadProgress.trackImage('/img/bg.svg');
-    this.unsubscribeProgress = LoadProgress.subscribe((progress) => this.onProgress?.(progress));
+    this.initProgressTracking();
 
-    this.renderer = new WebGLRenderer({
-      canvas,
-      alpha: true,
-    });
+    this.renderer = new WebGLRenderer({ canvas, alpha: true });
     this.scene = new Scene();
-    this.camera = new PerspectiveCamera(45, 1, 0.05, 150);
-    this.camera.position.set(0, 0.5, 84);
+    this.camera = new PerspectiveCamera(
+      CAMERA_CONFIG.fov,
+      CAMERA_CONFIG.aspect,
+      CAMERA_CONFIG.near,
+      CAMERA_CONFIG.far,
+    );
+    this.camera.position.set(...CAMERA_CONFIG.initialPosition);
 
-    const mainLight = new DirectionalLight(0xffffff, 8);
-    mainLight.name = 'main';
-    mainLight.position.set(-0.4, 6.3, 4);
-    const mainLight2 = new DirectionalLight(0xffffff, 8);
-    mainLight2.name = 'main 2';
-    mainLight2.position.set(0.4, 1.3, 4);
-
-    this.scene.add(mainLight, mainLight2);
-    this.lights.push(mainLight, mainLight2);
-
+    this.initLights();
     this.handleResize();
+
     this.resizeHandler = () => this.handleResize();
     window.addEventListener('resize', this.resizeHandler);
 
-    this.onVisibility = () => {
-      if (this.disposed || !this.ready) return;
-
-      if (document.hidden) this.frameHandler.stop();
-      else this.frameHandler.start();
-    };
+    this.onVisibility = () => this.handleVisibilityChange();
     document.addEventListener('visibilitychange', this.onVisibility);
 
     this.frameHandler = new FrameHandler((delta) => this.handleFrame(delta));
     void this.createShapes();
   }
 
-  private unsubscribeProgress: (() => void) | null = null;
+  private initProgressTracking() {
+    LoadProgress.attach();
+    PRELOAD_IMAGES.forEach((src) => LoadProgress.trackImage(src));
+    this.unsubscribeProgress = LoadProgress.subscribe((progress) => this.onProgress?.(progress));
+  }
+
+  private initLights() {
+    for (const lightConfig of MAIN_LIGHTS) {
+      const light = new DirectionalLight(lightConfig.color, lightConfig.intensity);
+      light.name = lightConfig.name;
+      const [x, y, z] = lightConfig.position;
+      light.position.set(x, y, z);
+      this.scene.add(light);
+      this.lights.push(light);
+    }
+  }
+
+  private handleVisibilityChange() {
+    if (this.disposed || !this.ready) return;
+    if (document.hidden) this.frameHandler.stop();
+    else this.frameHandler.start();
+  }
 
   public dispose() {
     if (this.disposed) return;
@@ -206,25 +217,21 @@ export class CanvasHandler {
       this.citySmoke.getGroup(),
       this.city.getGroup(),
     );
-    this.mountFog();
+    this.scene.fog = new Fog(FOG_CONFIG.color, FOG_CONFIG.near, FOG_CONFIG.far);
+    this.horizonGui = mountHorizonDebug(this.scene, this.citySmoke);
 
     await Promise.all([this.car.load(), TextureLoad.whenReady()]);
     if (this.disposed) return;
 
-    const carMesh = this.car.getMesh('car');
-    const policeMesh = this.car.getMesh('police');
-
-    if (carMesh) this.scene.add(carMesh);
-
-    if (policeMesh) {
-      this.scene.add(policeMesh);
-      this.car.addPoliceClones(3, cloneCarPositions, cloneCarRotations, this.scene);
-    }
-
+    this.mountLoadedCars();
     this.car.mountDebug();
-    this.mountLightDebug();
+    mountLightDebug(this.horizonGui, this.scene);
 
-    this.postProcessing();
+    const pipeline = createPostProcessing(this.renderer, this.scene, this.camera, this.reducedMotion);
+    this.effectComposer = pipeline.effectComposer;
+    this.renderPass = pipeline.renderPass;
+    this.revealPass = pipeline.revealPass;
+
     this.handleResize();
     this.ready = true;
     this.applySlide(this.pendingSlide ?? 0);
@@ -233,11 +240,23 @@ export class CanvasHandler {
     if (!document.hidden) this.frameHandler.start();
 
     // Ждём пару отрисованных кадров, чтобы шейдеры скомпилировались до раскрытия.
-    this.waitForFrames(2).then(() => {
+    void this.waitForFrames(REVEAL_CONFIG.warmupFrames).then(() => {
       if (this.disposed) return;
       this.onProgress?.(1);
       this.onReady?.();
     });
+  }
+
+  private mountLoadedCars() {
+    if (!this.car) return;
+    const carMesh = this.car.getMesh('car');
+    const policeMesh = this.car.getMesh('police');
+
+    if (carMesh) this.scene.add(carMesh);
+    if (policeMesh) {
+      this.scene.add(policeMesh);
+      this.car.addPoliceClones(CLONE_CAR_COUNT, cloneCarPositions, cloneCarRotations, this.scene);
+    }
   }
 
   private waitForFrames(count: number): Promise<void> {
@@ -267,29 +286,14 @@ export class CanvasHandler {
     this.revealTween?.kill();
 
     if (this.reducedMotion) {
-      // Без движения: просто проявляем сцену.
-      this.revealPass.enabled = false;
-      onStarted?.();
-      // Глобальный CSS отключает transition при reduced motion, поэтому анимируем через gsap.
-      gsap.fromTo(
-        this.renderer.domElement,
-        { opacity: 0 },
-        {
-          opacity: 1,
-          duration: 0.6,
-          ease: 'power1.out',
-          onComplete: () => {
-            gsap.set(this.renderer.domElement, { clearProps: 'opacity' });
-            onComplete?.();
-          },
-        },
-      );
+      this.revealReducedMotion(onComplete, onStarted);
       return;
     }
 
     const uniforms = this.revealPass.uniforms;
     uniforms['uProgress'].value = 0;
     this.revealPass.enabled = true;
+
     // Первый кадр с центральной линией рисуем до старта анимации,
     // затем сообщаем, что DOM-оверлей можно снять.
     const startFrame = this.renderedFrames + 1;
@@ -306,7 +310,7 @@ export class CanvasHandler {
 
     this.revealTween = gsap.to(uniforms['uProgress'], {
       value: 1,
-      duration: 2.4,
+      duration: REVEAL_CONFIG.durationSec,
       ease: 'none',
       paused: true,
       onComplete: () => {
@@ -316,6 +320,25 @@ export class CanvasHandler {
         onComplete?.();
       },
     });
+  }
+
+  private revealReducedMotion(onComplete?: () => void, onStarted?: () => void) {
+    if (this.revealPass) this.revealPass.enabled = false;
+    onStarted?.();
+    // Глобальный CSS отключает transition при reduced motion, поэтому анимируем через gsap.
+    gsap.fromTo(
+      this.renderer.domElement,
+      { opacity: 0 },
+      {
+        opacity: 1,
+        duration: REVEAL_CONFIG.reducedMotionDurationSec,
+        ease: 'power1.out',
+        onComplete: () => {
+          gsap.set(this.renderer.domElement, { clearProps: 'opacity' });
+          onComplete?.();
+        },
+      },
+    );
   }
 
   public updateSlide(slideIndex: number) {
@@ -335,100 +358,39 @@ export class CanvasHandler {
 
     const direction = slideIndex > this.currentSlideIndex ? 'next' : 'prev';
     this.currentSlideIndex = slideIndex;
-    const multiplier = direction === 'next' ? 1 : 0.3;
+    const multiplier = SLIDE_DURATION_MULTIPLIER[direction];
+
+    this.animateCamera(slideIndex, multiplier);
+    this.car?.moveTo(slideIndex, multiplier);
+    this.nightSky?.moveTo(slideIndex, multiplier);
+    this.citySmoke?.setSlide(slideIndex, multiplier);
+  }
+
+  private animateCamera(slideIndex: number, multiplier: number) {
+    const [x, y, z, posDuration, posDelay, posEase] = cameraPosition[slideIndex];
+    const [rotY, rotDuration, rotDelay, rotEase] = cameraRotation[slideIndex];
 
     gsap.killTweensOf(this.camera.position);
     gsap.to(this.camera.position, {
-      x: cameraPosition[slideIndex][0],
-      y: cameraPosition[slideIndex][1],
-      z: cameraPosition[slideIndex][2],
-      duration: cameraPosition[slideIndex][3] * multiplier,
-      delay: cameraPosition[slideIndex][4] * multiplier,
-      ease: cameraPosition[slideIndex][5],
+      x,
+      y,
+      z,
+      duration: posDuration * multiplier,
+      delay: posDelay * multiplier,
+      ease: posEase,
       onStart: () => {
-        if (slideIndex < 5) this.car?.hideClones();
+        if (slideIndex < CLONE_VISIBLE_FROM_SLIDE) this.car?.hideClones();
         else this.car?.showClones();
       },
     });
 
     gsap.killTweensOf(this.camera.rotation);
     gsap.to(this.camera.rotation, {
-      y: cameraRotation[slideIndex][0],
-      duration: cameraRotation[slideIndex][1] * multiplier,
-      delay: cameraRotation[slideIndex][2] * multiplier,
-      ease: cameraRotation[slideIndex][3],
+      y: rotY,
+      duration: rotDuration * multiplier,
+      delay: rotDelay * multiplier,
+      ease: rotEase,
     });
-
-    this.car?.moveTo(slideIndex, multiplier);
-    this.nightSky?.moveTo(slideIndex, multiplier);
-    this.citySmoke?.setSlide(slideIndex, multiplier);
-  }
-
-  private mountFog() {
-    this.scene.fog = new Fog(PURPLE, 12.5, 36);
-    if (process.env.NODE_ENV === 'production') return;
-
-    const gui = new GUI({ title: 'горизонт', closeFolders: true });
-    const state = { preview: false };
-    gui.add(state, 'preview').name('превью слайда 5').onChange((on: boolean) => {
-      this.citySmoke?.setPreview(on);
-    });
-    if (this.scene.fog instanceof Fog) this.citySmoke?.mountDebug(gui, this.scene.fog);
-    gui.close();
-    this.horizonGui = gui;
-  }
-
-  private mountLightDebug() {
-    const gui = this.horizonGui;
-    if (!gui) return;
-
-    const root = gui.addFolder('свет');
-    const used = new Set<string>();
-    this.scene.traverse((node) => {
-      if (!(node instanceof Light) || !node.visible) return;
-      let title = node.name || node.type;
-      if (used.has(title)) {
-        let index = 2;
-        while (used.has(`${title} ${index}`)) index += 1;
-        title = `${title} ${index}`;
-      }
-      used.add(title);
-      const folder = root.addFolder(title);
-      const max = Math.max(node.intensity * 4, 8);
-      folder.add(node, 'visible');
-      folder.addColor(node, 'color');
-      folder.add(node, 'intensity', 0, max, 0.1);
-      folder.add(node.position, 'x', -40, 40, 0.1);
-      folder.add(node.position, 'y', -40, 40, 0.1);
-      folder.add(node.position, 'z', -40, 40, 0.1);
-    });
-  }
-
-  private postProcessing() {
-    this.effectComposer = new EffectComposer(this.renderer);
-    this.renderPass = new RenderPass(this.scene, this.camera);
-    this.effectComposer.addPass(this.renderPass);
-
-    const unrealBloomPass = new UnrealBloomPass();
-    unrealBloomPass.strength = 0.1;
-    unrealBloomPass.radius = 0.2;
-    unrealBloomPass.threshold = 0.2;
-    this.effectComposer.addPass(unrealBloomPass);
-
-    const RGBShiftPass = new ShaderPass(RGBShiftShader);
-    RGBShiftPass.uniforms['amount'].value = 0.00215;
-    this.effectComposer.addPass(RGBShiftPass);
-
-    const filmPass = new FilmPass(0.6, 0.8, 256, false);
-    this.effectComposer.addPass(filmPass);
-
-    const gammaCorrectionPass = new ShaderPass(GammaCorrectionShader);
-    this.effectComposer.addPass(gammaCorrectionPass);
-
-    this.revealPass = new ShaderPass(RevealShader);
-    this.effectComposer.addPass(this.revealPass);
-
-    if (this.reducedMotion) this.revealPass.enabled = false;
   }
 
   private handleFrame(delta: number) {
@@ -449,7 +411,7 @@ export class CanvasHandler {
   private handleResize() {
     const width = window.innerWidth;
     const height = window.innerHeight;
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
 
     this.canvas.style.width = `${width}px`;
     this.canvas.style.height = `${height}px`;

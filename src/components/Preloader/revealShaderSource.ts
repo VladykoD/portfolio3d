@@ -1,54 +1,34 @@
-/**
- * Переход-раскрытие: полоса загрузки по центру (y = 0.5) «коротит» и взрывается
- * в рой рваных глич-полос. Полосы разлетаются вверх и вниз, а за ними из центра
- * открывается окно со сценой — рой полос служит его верхней и нижней границей.
- * У границ окна и в зоне полос строки сцены рвутся по горизонтали и расслаиваются по RGB.
- * uProgress 0 — фон загрузки с центральной линией, 1 — сцена как есть.
- * Цвета — палитра сайта: фон #01010E, ядро #EAFCFF, тёплый неон #E59036,
- * акценты #DE527F, #566DCA / #7B99EF и мягкая подложка #471F53.
- */
-import { Color, Vector2 } from 'three';
+export const REVEAL_DEFAULTS = {
+  /** Число полос, не больше MAX_STRIPES в шейдере. */
+  stripeCount: 46,
+  /** Сила горизонтального растяжения внутри полос. */
+  smear: 0.35,
+  /** Сила неонового свечения полос. */
+  glow: 1.0,
+  /** Сила цифрового глича: разрывы строк и RGB-сплит. */
+  glitch: 1.0,
+} as const;
 
-// Палитра задана числами sRGB: после GammaCorrectionShader кадр уже в sRGB,
-// а THREE.Color перевёл бы hex в линейное пространство.
-const srgb = (hex: number) =>
-  new Color().setRGB(((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255);
+export const REVEAL_PALETTE = {
+  bg: 0x01010e,
+  core: 0xeafcff,
+  yellow: 0xe59036,
+  pink: 0xde527f,
+  blue: 0x566dca,
+  blueLight: 0x7b99ef,
+  purple: 0x471f53,
+} as const;
 
-export const RevealShader = {
-  name: 'RevealShader',
-
-  uniforms: {
-    tDiffuse: { value: null },
-    uProgress: { value: 0 },
-    uTime: { value: 0 },
-    uResolution: { value: new Vector2(1, 1) },
-    // Число полос, не больше MAX_STRIPES в шейдере.
-    uStripeCount: { value: 46 },
-    // Сила горизонтального растяжения внутри полос.
-    uSmear: { value: 0.35 },
-    // Сила неонового свечения полос.
-    uGlow: { value: 1.0 },
-    // Сила цифрового глича: разрывы строк и RGB-сплит.
-    uGlitch: { value: 1.0 },
-    uBg: { value: srgb(0x01010e) },
-    uCore: { value: srgb(0xeafcff) },
-    uYellow: { value: srgb(0xe59036) },
-    uPink: { value: srgb(0xde527f) },
-    uBlue: { value: srgb(0x566dca) },
-    uBlueLight: { value: srgb(0x7b99ef) },
-    uPurple: { value: srgb(0x471f53) },
-  },
-
-  vertexShader: /* glsl */ `
+export const REVEAL_VERTEX_SHADER = /* glsl */ `
     varying vec2 vUv;
 
     void main() {
       vUv = uv;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
     }
-  `,
+  `;
 
-  fragmentShader: /* glsl */ `
+export const REVEAL_FRAGMENT_SHADER = /* glsl */ `
     #define MAX_STRIPES 48
 
     uniform sampler2D tDiffuse;
@@ -322,5 +302,4 @@ export const RevealShader = {
 
       gl_FragColor = vec4(rgb, alpha);
     }
-  `,
-};
+  `;

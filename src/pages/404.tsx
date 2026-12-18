@@ -5,8 +5,8 @@ export default function Custom404() {
   const router = useRouter();
 
   useEffect(() => {
-    router.replace('/');
-  });
+    void router.replace('/');
+  }, [router]);
 
   return null;
 }

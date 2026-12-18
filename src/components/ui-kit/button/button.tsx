@@ -16,7 +16,7 @@ export interface ButtonProps extends HTMLAttributes<HTMLButtonElement>, PropsWit
 
 export const Button = forwardRef<HTMLButtonElement | HTMLLinkElement, ButtonProps>(
   ({ disabled, type = 'button', href, target, onClick, className, children, ...rest }, ref) => {
-    const classnames = clsx(styles.btn, disabled && styles.isDisabled, className);
+    const classNames = clsx(styles.btn, disabled && styles.isDisabled, className);
 
     const handleClick = () => {
       if (!disabled && onClick) {
@@ -24,22 +24,26 @@ export const Button = forwardRef<HTMLButtonElement | HTMLLinkElement, ButtonProp
       }
     };
 
-    return href ? (
-      <Link
-        ref={ref as ForwardedRef<HTMLAnchorElement>}
-        href={href!}
-        target={target}
-        aria-label={rest['aria-label']}
-        className={classnames}
-        onClick={handleClick}
-      >
-        <span>{children}</span>
-      </Link>
-    ) : (
+    if (href) {
+      return (
+        <Link
+          ref={ref as ForwardedRef<HTMLAnchorElement>}
+          href={href}
+          target={target}
+          aria-label={rest['aria-label']}
+          className={classNames}
+          onClick={handleClick}
+        >
+          <span>{children}</span>
+        </Link>
+      );
+    }
+
+    return (
       <button
         ref={ref as ForwardedRef<HTMLButtonElement>}
         type={type}
-        className={classnames}
+        className={classNames}
         onClick={handleClick}
         {...rest}
       >
@@ -48,3 +52,5 @@ export const Button = forwardRef<HTMLButtonElement | HTMLLinkElement, ButtonProp
     );
   },
 );
+
+Button.displayName = 'Button';
